@@ -9,6 +9,7 @@ storage/proposals/*
 storage/exports/*
 storage/logs/*
 storage/backups/*
+apps/*/storage/
 !storage/**/.gitkeep
 playwright-report/
 test-results/

@@ -1,4 +1,5 @@
 import { mkdir, readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { prisma } from "@leadpilot/database";
 import type { FastifyInstance } from "fastify";
@@ -8,7 +9,7 @@ import { fail, ok } from "../../lib/http.js";
 import { requireAuth } from "../../lib/policies.js";
 
 const paramsSchema = z.object({ id: z.string().min(1) });
-const storage = resolve(process.cwd(), "storage/proposals");
+const storage = fileURLToPath(new URL("../../../../../storage/proposals/", import.meta.url));
 
 export async function proposalRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", requireAuth);
