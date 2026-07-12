@@ -1,0 +1,23 @@
+import { ApifyClient } from "apify-client";
+import { z } from "zod";
+
+const runSchema = z.object({ id: z.string(), status: z.string(), defaultDatasetId: z.string().nullish(), startedAt: z.coerce.date().nullish(), finishedAt: z.coerce.date().nullish(), usageTotalUsd: z.number().nullish() });
+export interface ApifyRunInfo { id: string; status: string; datasetId: string | null; startedAt: Date | null; finishedAt: Date | null; usageTotalUsd: number | null }
+
+function runInfo(value: unknown): ApifyRunInfo {
+  const run = runSchema.parse(value); return { id: run.id, status: run.status, datasetId: run.defaultDatasetId ?? null, startedAt: run.startedAt ?? null, finishedAt: run.finishedAt ?? null, usageTotalUsd: run.usageTotalUsd ?? null };
+}
+
+export class ApifyAdapter {
+  private readonly client: ApifyClient;
+  constructor(token: string) { if (!token.trim()) throw new Error("An Apify API token is required."); this.client = new ApifyClient({ token }); }
+  async startActor(actorId: string, input: Record<string, unknown>): Promise<ApifyRunInfo> { return runInfo(await this.client.actor(actorId).start(input)); }
+  async getRun(runId: string): Promise<ApifyRunInfo> { const run = await this.client.run(runId).get(); if (!run) throw new Error("The Apify run could not be found."); return runInfo(run); }
+  async cancelRun(runId: string): Promise<ApifyRunInfo> { return runInfo(await this.client.run(runId).abort()); }
+  async getDatasetItems(datasetId: string, limit = 10_000): Promise<Record<string, unknown>[]> { const result = await this.client.dataset(datasetId).listItems({ clean: true, limit }); return z.array(z.record(z.string(), z.unknown())).parse(result.items); }
+}
+
+export function mapApifyRecord(record: Record<string, unknown>, mapping: Record<string, string>): Record<string, unknown> {
+  const get = (path: string): unknown => path.split(".").reduce<unknown>((value, key) => value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined, record);
+  return Object.fromEntries(Object.entries(mapping).map(([target, source]) => [target, get(source)]));
+}

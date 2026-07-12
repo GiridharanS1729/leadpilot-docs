@@ -1,22 +1,21 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
-import { prisma } from "@leadpilot/database";
+import { claimNextJob, completeJob, failJob, heartbeatJob, prisma } from "@leadpilot/database";
 
 const workerId = `worker-${randomUUID()}`;
 let running = true;
 
 async function processJobs(): Promise<void> {
-  const now = new Date();
-  const job = await prisma.job.findFirst({ where: { status: "PENDING", scheduledAt: { lte: now } }, orderBy: [{ priority: "desc" }, { scheduledAt: "asc" }] });
+  const job = await claimNextJob(workerId);
   if (!job) return;
-  const locked = await prisma.job.updateMany({ where: { id: job.id, status: "PENDING" }, data: { status: "RUNNING", lockOwner: workerId, lockExpiresAt: new Date(Date.now() + 60_000), startedAt: now, attempts: { increment: 1 } } });
-  if (!locked.count) return;
+  const heartbeat = setInterval(() => void heartbeatJob(job.id, workerId), 20_000);
   try {
-    await prisma.job.update({ where: { id: job.id }, data: { status: "COMPLETED", completedAt: new Date(), lockOwner: null, lockExpiresAt: null, logs: JSON.stringify(["Processed by local worker"]) } });
+    const payload = JSON.parse(job.payload) as unknown;
+    if (job.type === "TEST_FAILURE") throw new Error("Simulated processor failure");
+    await completeJob(job.id, workerId, `Processed ${job.type} with payload ${JSON.stringify(payload).slice(0, 200)}`);
   } catch (error) {
-    const attempts = job.attempts + 1;
-    await prisma.job.update({ where: { id: job.id }, data: { status: attempts >= job.maxAttempts ? "DEAD" : "PENDING", error: error instanceof Error ? error.message : "Unknown worker error", scheduledAt: new Date(Date.now() + 2 ** attempts * 1000), lockOwner: null, lockExpiresAt: null } });
-  }
+    await failJob(job.id, workerId, error instanceof Error ? error.message : "Unknown worker error");
+  } finally { clearInterval(heartbeat); }
 }
 
 const timer = setInterval(() => void processJobs(), 1_000);

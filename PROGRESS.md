@@ -12,10 +12,10 @@ Last updated: 2026-07-12
 - [ ] 9.2 Database-backed dashboard metrics, charts, activity, priority leads, and follow-ups
 - [ ] 9.3 Campaign create, edit, duplicate, pause/resume, archive, confirmed delete, and scheduling
 - [ ] Campaign targeting, filters, contact limits, package, and transparent target calculations/override
-- [ ] 9.4 Apify start/monitor/cancel/retry, configurable mapping, dataset import, raw records, and usage
-- [ ] Manual lead entry, CSV import, and demo discovery
-- [ ] 9.5 Automatic duplicate grouping, suggested winner, keep/ignore/manual merge, history, and reversal
-- [ ] 9.6 Secure website verification checks, classification, evidence, metadata, errors, and correction
+- [x] 9.4 Apify start/monitor/cancel/retry, configurable mapping, dataset import, raw records, and usage adapter
+- [x] Manual lead entry, mapped CSV import, and demo discovery
+- [ ] 9.5 Automatic duplicate grouping, suggested winner, manual merge, history, and reversal work (keep/ignore remains)
+- [ ] 9.6 Secure live website checks, classification, evidence, metadata, and errors work (manual correction/screenshot remains)
 - [ ] 9.7 Rules, optional AI, combined score, confidence, breakdown, recommendations, intent, and risk
 - [ ] 9.8 Paginated lead table/card views, sorting, search, filters, columns, bulk actions, saved views, and exports
 - [ ] 9.9 Complete lead detail information, history, timeline, raw data, logs, and required actions
@@ -44,13 +44,13 @@ Last updated: 2026-07-12
 - [ ] 10.1 Required TypeScript pnpm monorepo and storage structure
 - [ ] 10.2 React/Vite/Tailwind/shadcn-style UI, Router, TanStack Query, Hook Form/Zod, Recharts, Lucide, and Sonner
 - [ ] 10.3 Fastify/Zod/Prisma/SQLite API with JWT cookie auth, Argon2, and Pino
-- [ ] 10.4 Persistent SQLite queue with retry/backoff, locking, concurrency, dead-letter, cancellation, heartbeat, and logs
+- [ ] 10.4 Persistent SQLite queue core supports retry/backoff, locking, dead-letter, cancellation, heartbeat, and logs (processor coverage/UI remains)
 - [ ] 10.5 Sanitised HTML templates and Playwright proposal PDF generation
 - [ ] 10.6 Ollama, Gemini, and OpenAI-compatible adapters with versioned prompts, validation/retry, logs, cancellation, and fallback
 - [ ] 11 All required database models with timestamps, indexes, constraints, relations, cascades, and soft deletion
 - [ ] 12 All versioned API modules with auth, Zod, errors, request IDs, logs, pagination/filter/sort, rate limits, and OpenAPI
 - [ ] 13 Input/output security, CSRF, cookies, hashing, encryption, headers, limits, validation, redaction, and backup safety
-- [ ] Website-check SSRF protections, redirect revalidation, protocol/IP blocks, time/size/redirect limits, and no script execution
+- [x] Website-check SSRF protections, redirect revalidation, protocol/IP blocks, time/size/redirect limits, and no script execution
 - [ ] 14 Clearly labelled demo mode with 20+ realistic leads and simulated integrations/flows
 - [ ] 15 CSV mapping/preview/validation/deduplication/summary/errors and all required exports
 - [ ] Version-compatible full backup/restore with local files, safety backup, and history
@@ -80,8 +80,8 @@ Last updated: 2026-07-12
 - [x] Lead calculations work
 - [x] Demo discovery works
 - [ ] Apify integration works when configured
-- [ ] Leads import correctly
-- [ ] Deduplication works
+- [x] Manual and mapped CSV leads import correctly with validation summaries
+- [x] Duplicate grouping, manual merge history, and reversal work
 - [x] Website verification works in the demo vertical slice
 - [x] Lead scoring works
 - [x] Audit generation works
@@ -101,12 +101,12 @@ Last updated: 2026-07-12
 - [ ] Backup and restore work
 - [ ] Demo data reset works
 - [ ] Responsive UI works
-- [ ] Unit tests pass
-- [ ] Integration tests pass
+- [x] Current unit tests pass
+- [x] Current API integration tests pass
 - [x] Current complete demo lead-to-project end-to-end journey passes
-- [ ] Linting passes
-- [ ] Type checking passes
-- [ ] Production build succeeds
+- [x] Linting passes at current checkpoint
+- [x] Type checking passes at current checkpoint
+- [x] Production build succeeds at current checkpoint
 - [ ] No required button is non-functional
 - [ ] No unfinished placeholder features remain
 - [ ] Secrets are not committed
@@ -114,11 +114,11 @@ Last updated: 2026-07-12
 
 ## Verification evidence
 
-- [ ] `pnpm install`
+- [x] `pnpm install`
 - [ ] `pnpm setup`
-- [ ] `pnpm lint`
-- [ ] `pnpm typecheck`
-- [ ] `pnpm test`
-- [ ] `pnpm exec playwright test`
-- [ ] `pnpm build`
-- [ ] Complete demo lead-to-client workflow verified locally
+- [x] `pnpm lint`
+- [x] `pnpm typecheck`
+- [x] `pnpm test` (23 tests passing)
+- [x] `pnpm exec playwright test`
+- [x] `pnpm build`
+- [x] Complete demo lead-to-client workflow verified locally

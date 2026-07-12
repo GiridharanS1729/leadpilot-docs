@@ -4,12 +4,107 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { fail, ok } from "../../lib/http.js";
 import { requireAuth } from "../../lib/policies.js";
+import { verifyWebsite } from "../../services/website-verifier.js";
 import { demoBusinesses } from "./demo-data.js";
 
 const idParams = z.object({ id: z.string().min(1) });
+const manualLeadSchema = z.object({
+  campaignId: z.string().min(1), businessName: z.string().trim().min(2), category: z.string().trim().min(2),
+  city: z.string().trim().min(2), phone: z.string().trim().optional(), email: z.string().trim().email().optional(),
+  websiteUrl: z.string().url().optional(), address: z.string().trim().optional(), source: z.string().trim().default("MANUAL")
+});
+
+const normalizeName = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+const normalizePhone = (value: string | null | undefined): string => value?.replace(/\D/g, "") ?? "";
+
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = []; let row: string[] = []; let value = ""; let quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index]!;
+    if (character === '"' && quoted && text[index + 1] === '"') { value += '"'; index += 1; }
+    else if (character === '"') quoted = !quoted;
+    else if (character === "," && !quoted) { row.push(value.trim()); value = ""; }
+    else if ((character === "\n" || character === "\r") && !quoted) { if (character === "\r" && text[index + 1] === "\n") index += 1; row.push(value.trim()); if (row.some(Boolean)) rows.push(row); row = []; value = ""; }
+    else value += character;
+  }
+  row.push(value.trim()); if (row.some(Boolean)) rows.push(row); return rows;
+}
 
 export async function leadRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", requireAuth);
+
+  app.post("/manual", async (request, reply) => {
+    const parsed = manualLeadSchema.safeParse(request.body);
+    if (!parsed.success) return fail(reply, request, 400, "VALIDATION_ERROR", "Check the lead details.", parsed.error.flatten());
+    const campaign = await prisma.campaign.findUnique({ where: { id: parsed.data.campaignId } });
+    if (!campaign) return fail(reply, request, 404, "CAMPAIGN_NOT_FOUND", "The campaign could not be found.");
+    const lead = await prisma.lead.create({ data: { campaignId: parsed.data.campaignId, businessName: parsed.data.businessName, normalizedName: normalizeName(parsed.data.businessName), category: parsed.data.category, city: parsed.data.city, phone: parsed.data.phone ?? null, email: parsed.data.email ?? null, websiteUrl: parsed.data.websiteUrl ?? null, address: parsed.data.address ?? null, source: parsed.data.source, country: campaign.country, state: campaign.state, websiteStatus: parsed.data.websiteUrl ? "UNKNOWN" : "NO_WEBSITE", rawSourceData: JSON.stringify({ enteredManually: true }), sources: { create: { source: parsed.data.source, rawData: JSON.stringify(parsed.data) } } } });
+    await prisma.activityLog.create({ data: { userId: request.userId, action: "LEAD_IMPORT", entity: "Lead", entityId: lead.id, metadata: JSON.stringify({ method: "manual" }) } });
+    return reply.status(201).send(ok(request, lead));
+  });
+
+  app.post("/import/csv", async (request, reply) => {
+    const parsed = z.object({ campaignId: z.string().min(1), csv: z.string().min(1).max(5_000_000), mapping: z.record(z.string(), z.string()).default({}) }).safeParse(request.body);
+    if (!parsed.success) return fail(reply, request, 400, "VALIDATION_ERROR", "Provide CSV content and a campaign.", parsed.error.flatten());
+    const campaign = await prisma.campaign.findUnique({ where: { id: parsed.data.campaignId } });
+    if (!campaign) return fail(reply, request, 404, "CAMPAIGN_NOT_FOUND", "The campaign could not be found.");
+    const rows = parseCsv(parsed.data.csv); const headers = rows.shift()?.map((header) => header.trim()) ?? [];
+    const column = (field: string): number => headers.indexOf(parsed.data.mapping[field] ?? field);
+    const errors: Array<{ row: number; message: string }> = []; const importedIds: string[] = []; let duplicates = 0;
+    for (const [index, values] of rows.entries()) {
+      const businessName = values[column("businessName")]?.trim() ?? ""; const category = values[column("category")]?.trim() ?? ""; const city = values[column("city")]?.trim() || campaign.city;
+      if (businessName.length < 2 || category.length < 2) { errors.push({ row: index + 2, message: "Business name and category are required." }); continue; }
+      const phone = values[column("phone")]?.trim() || null; const email = values[column("email")]?.trim() || null; const websiteUrl = values[column("websiteUrl")]?.trim() || null;
+      const match = await prisma.lead.findFirst({ where: { campaignId: campaign.id, deletedAt: null, OR: [{ normalizedName: normalizeName(businessName), city }, ...(phone ? [{ phone }] : []), ...(email ? [{ email }] : [])] } });
+      if (match) { duplicates += 1; continue; }
+      try {
+        const rawData = Object.fromEntries(headers.map((header, position) => [header, values[position] ?? ""]));
+        const lead = await prisma.lead.create({ data: { campaignId: campaign.id, businessName, normalizedName: normalizeName(businessName), category, city, state: campaign.state, country: campaign.country, phone, email, websiteUrl, websiteStatus: websiteUrl ? "UNKNOWN" : "NO_WEBSITE", source: "CSV", rawSourceData: JSON.stringify(rawData), sources: { create: { source: "CSV", rawData: JSON.stringify(rawData) } } } }); importedIds.push(lead.id);
+      } catch { errors.push({ row: index + 2, message: "The row could not be imported." }); }
+    }
+    await prisma.activityLog.create({ data: { userId: request.userId, action: "LEAD_IMPORT", entity: "Campaign", entityId: campaign.id, metadata: JSON.stringify({ method: "csv", imported: importedIds.length, duplicates, errors: errors.length }) } });
+    return ok(request, { preview: rows.slice(0, 5), totalRows: rows.length, imported: importedIds.length, duplicates, errors, importedIds });
+  });
+
+  app.post("/duplicates/scan", async (request) => {
+    const leads = await prisma.lead.findMany({ where: { deletedAt: null }, orderBy: { discoveredAt: "asc" } }); const groups: string[][] = []; const assigned = new Set<string>();
+    for (const lead of leads) {
+      if (assigned.has(lead.id)) continue;
+      const matches = leads.filter((candidate) => candidate.id !== lead.id && !assigned.has(candidate.id) && (candidate.normalizedName === lead.normalizedName && candidate.city === lead.city || Boolean(normalizePhone(lead.phone) && normalizePhone(candidate.phone) === normalizePhone(lead.phone)) || Boolean(lead.email && candidate.email?.toLowerCase() === lead.email.toLowerCase())));
+      if (matches.length) { const ids = [lead.id, ...matches.map((match) => match.id)]; ids.forEach((id) => assigned.add(id)); groups.push(ids); }
+    }
+    await prisma.duplicateGroup.deleteMany({ where: { status: "PENDING" } });
+    const created = await prisma.$transaction(groups.map((leadIds) => prisma.duplicateGroup.create({ data: { leadIds: JSON.stringify(leadIds), suggestedWinner: leadIds[0] ?? null, confidence: 0.9 } })));
+    return ok(request, created);
+  });
+
+  app.get("/duplicates", async (request) => ok(request, await prisma.duplicateGroup.findMany({ orderBy: { createdAt: "desc" } })));
+
+  app.post("/duplicates/:id/merge", async (request, reply) => {
+    const { id } = idParams.parse(request.params); const body = z.object({ winnerId: z.string().min(1) }).parse(request.body); const group = await prisma.duplicateGroup.findUnique({ where: { id } });
+    if (!group) return fail(reply, request, 404, "DUPLICATE_GROUP_NOT_FOUND", "The duplicate group could not be found.");
+    const ids = JSON.parse(group.leadIds) as string[]; if (!ids.includes(body.winnerId)) return fail(reply, request, 400, "INVALID_MERGE_WINNER", "Choose a lead from this duplicate group.");
+    const winner = await prisma.lead.findUnique({ where: { id: body.winnerId } }); const loserId = ids.find((leadId) => leadId !== body.winnerId); const loser = loserId ? await prisma.lead.findUnique({ where: { id: loserId } }) : null;
+    if (!winner || !loser) return fail(reply, request, 404, "LEAD_NOT_FOUND", "A duplicate lead could not be found.");
+    const merge = await prisma.$transaction(async (tx) => { const record = await tx.leadMerge.create({ data: { winnerLeadId: winner.id, loserLeadId: loser.id, beforeState: JSON.stringify({ phone: winner.phone, email: winner.email, websiteUrl: winner.websiteUrl }) } }); await tx.lead.update({ where: { id: winner.id }, data: { phone: winner.phone ?? loser.phone, email: winner.email ?? loser.email, websiteUrl: winner.websiteUrl ?? loser.websiteUrl } }); await tx.lead.update({ where: { id: loser.id }, data: { deletedAt: new Date() } }); await tx.duplicateGroup.update({ where: { id: group.id }, data: { status: "MERGED", suggestedWinner: winner.id } }); return record; });
+    return ok(request, merge);
+  });
+
+  app.post("/merges/:id/reverse", async (request, reply) => {
+    const { id } = idParams.parse(request.params); const merge = await prisma.leadMerge.findUnique({ where: { id } });
+    if (!merge || merge.status !== "MERGED") return fail(reply, request, 404, "MERGE_NOT_FOUND", "An active merge could not be found.");
+    const before = JSON.parse(merge.beforeState) as { phone: string | null; email: string | null; websiteUrl: string | null };
+    await prisma.$transaction([prisma.lead.update({ where: { id: merge.winnerLeadId }, data: before }), prisma.lead.update({ where: { id: merge.loserLeadId }, data: { deletedAt: null } }), prisma.leadMerge.update({ where: { id }, data: { status: "REVERSED", reversedAt: new Date() } })]);
+    return ok(request, { reversed: true });
+  });
+
+  app.get("/export", async (request, reply) => {
+    const query = z.object({ format: z.enum(["csv", "json"]).default("json"), campaignId: z.string().optional() }).parse(request.query); const leads = await prisma.lead.findMany({ where: { deletedAt: null, ...(query.campaignId ? { campaignId: query.campaignId } : {}) }, orderBy: { discoveredAt: "desc" } });
+    await prisma.activityLog.create({ data: { userId: request.userId, action: "DATA_EXPORT", entity: "Lead", metadata: JSON.stringify({ format: query.format, count: leads.length }) } });
+    if (query.format === "json") return reply.type("application/json").send(leads);
+    const headers = ["businessName", "category", "city", "phone", "email", "websiteUrl", "websiteStatus", "score", "pipelineStage"] as const; const escape = (value: unknown): string => `"${String(value ?? "").replaceAll('"', '""')}"`;
+    return reply.type("text/csv").header("content-disposition", "attachment; filename=leadpilot-leads.csv").send([headers.join(","), ...leads.map((lead) => headers.map((header) => escape(lead[header])).join(","))].join("\n"));
+  });
 
   app.post("/campaigns/:id/demo-discovery", async (request, reply) => {
     const params = idParams.safeParse(request.params);
@@ -56,10 +151,11 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
     const params = idParams.parse(request.params);
     const lead = await prisma.lead.findUnique({ where: { id: params.id } });
     if (!lead) return fail(reply, request, 404, "LEAD_NOT_FOUND", "The lead could not be found.");
-    const evidence = lead.websiteUrl ? [`Source website URL: ${lead.websiteUrl}`, `Demo classifier status: ${lead.websiteStatus}`] : ["No website URL was supplied by the source", lead.instagramUrl ? "A social profile is available" : "No independent web presence was found"];
-    const status = lead.websiteUrl ? lead.websiteStatus : lead.instagramUrl ? "SOCIAL_ONLY" : "NO_WEBSITE";
+    const liveResult = lead.websiteUrl && !lead.isDemo ? await verifyWebsite(lead.websiteUrl, lead.businessName) : null;
+    const evidence = liveResult?.evidence ?? (lead.websiteUrl ? [`Source website URL: ${lead.websiteUrl}`, `Demo classifier status: ${lead.websiteStatus}`] : ["No website URL was supplied by the source", lead.instagramUrl ? "A social profile is available" : "No independent web presence was found"]);
+    const status = liveResult?.status ?? (lead.websiteUrl ? lead.websiteStatus : lead.instagramUrl ? "SOCIAL_ONLY" : "NO_WEBSITE");
     const check = await prisma.$transaction(async (tx) => {
-      const result = await tx.leadWebsiteCheck.create({ data: { leadId: lead.id, status, confidence: 0.94, evidence: JSON.stringify(evidence), finalUrl: lead.websiteUrl, domain: lead.websiteUrl ? new URL(lead.websiteUrl).hostname : null, responseTimeMs: lead.websiteUrl ? 120 : null } });
+      const result = await tx.leadWebsiteCheck.create({ data: { leadId: lead.id, status, confidence: liveResult?.confidence ?? 0.94, evidence: JSON.stringify(evidence), httpStatus: liveResult?.httpStatus ?? null, finalUrl: liveResult?.finalUrl ?? lead.websiteUrl, domain: liveResult?.domain ?? (lead.websiteUrl ? new URL(lead.websiteUrl).hostname : null), responseTimeMs: liveResult?.responseTimeMs ?? (lead.websiteUrl ? 120 : null), errorDetails: liveResult?.errorDetails ?? null } });
       await tx.lead.update({ where: { id: lead.id }, data: { websiteStatus: status } });
       return result;
     });

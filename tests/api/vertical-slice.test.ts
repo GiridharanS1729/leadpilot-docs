@@ -66,6 +66,36 @@ describe("first acquisition vertical slice", () => {
     leadId = leads[0]!.id;
   });
 
+  it("imports mapped CSV rows with validation and duplicate reporting", async () => {
+    const csv = "name,type,town,telephone,email\nHarbour Books,Bookshop,Bengaluru,+919811112222,hello@harbour.test\nHarbour Books,Bookshop,Bengaluru,+919811112222,hello@harbour.test\nMissing Category,,Bengaluru,+919811113333,";
+    const response = await app.inject({ method: "POST", url: "/api/v1/leads/import/csv", headers: authHeaders(), payload: { campaignId, csv, mapping: { businessName: "name", category: "type", city: "town", phone: "telephone", email: "email" } } });
+    expect(response.statusCode).toBe(200);
+    const summary = response.json<Envelope<{ imported: number; duplicates: number; errors: unknown[] }>>().data;
+    expect(summary).toMatchObject({ imported: 1, duplicates: 1 });
+    expect(summary.errors).toHaveLength(1);
+  });
+
+  it("groups, merges, and reverses manually entered duplicates without deleting either record", async () => {
+    const payload = { campaignId, businessName: "Twin Palm Studio", category: "Photography", city: "Bengaluru", phone: "+919822223333", source: "MANUAL" };
+    const first = await app.inject({ method: "POST", url: "/api/v1/leads/manual", headers: authHeaders(), payload });
+    const second = await app.inject({ method: "POST", url: "/api/v1/leads/manual", headers: authHeaders(), payload: { ...payload, email: "studio@twinpalm.test" } });
+    expect(first.statusCode).toBe(201); expect(second.statusCode).toBe(201);
+    const firstId = first.json<Envelope<{ id: string }>>().data.id; const secondId = second.json<Envelope<{ id: string }>>().data.id;
+    const scan = await app.inject({ method: "POST", url: "/api/v1/leads/duplicates/scan", headers: authHeaders() });
+    const group = scan.json<Envelope<Array<{ id: string; leadIds: string }>>>().data.find((item) => item.leadIds.includes(firstId));
+    expect(group).toBeDefined();
+    const merged = await app.inject({ method: "POST", url: `/api/v1/leads/duplicates/${group!.id}/merge`, headers: authHeaders(), payload: { winnerId: firstId } });
+    const mergeId = merged.json<Envelope<{ id: string }>>().data.id;
+    expect((await prisma.lead.findUnique({ where: { id: secondId } }))?.deletedAt).not.toBeNull();
+    expect((await app.inject({ method: "POST", url: `/api/v1/leads/merges/${mergeId}/reverse`, headers: authHeaders() })).statusCode).toBe(200);
+    expect((await prisma.lead.findUnique({ where: { id: secondId } }))?.deletedAt).toBeNull();
+  });
+
+  it("exports lead data as CSV", async () => {
+    const response = await app.inject({ method: "GET", url: `/api/v1/leads/export?format=csv&campaignId=${campaignId}`, headers: { cookie } });
+    expect(response.statusCode).toBe(200); expect(response.headers["content-type"]).toContain("text/csv"); expect(response.body).toContain("businessName,category,city");
+  });
+
   it("verifies and scores a lead with stored evidence", async () => {
     const verification = await app.inject({ method: "POST", url: `/api/v1/leads/${leadId}/verify-website`, headers: authHeaders() });
     expect(verification.statusCode).toBe(200);
