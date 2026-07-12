@@ -56,6 +56,16 @@ describe("first acquisition vertical slice", () => {
     expect(campaign.calculatedLeadQuantity).toBe(86);
   });
 
+  it("creates a persistent campaign run with current dynamic input and a background job", async () => {
+    const response = await app.inject({ method: "POST", url: `/api/v1/campaigns/${campaignId}/runs`, headers: authHeaders() });
+    expect(response.statusCode).toBe(202);
+    const run = response.json<Envelope<{ id: string; inputPayload: string; status: string }>>().data;
+    expect(run.status).toBe("QUEUED");
+    expect(JSON.parse(run.inputPayload)).toMatchObject({ actorInput: { locationQuery: "Bengaluru, Karnataka, India", searchStringsArray: ["Dentist", "Salon"], maxCrawledPlacesPerSearch: 86 } });
+    expect(await prisma.job.count({ where: { campaignRunId: run.id, type: "DEMO_CAMPAIGN_RUN", status: "PENDING" } })).toBe(1);
+    expect((await app.inject({ method: "GET", url: `/api/v1/campaign-runs/${run.id}/progress`, headers: { cookie } })).statusCode).toBe(200);
+  });
+
   it("imports at least twenty labelled fictional leads through demo discovery", async () => {
     const response = await app.inject({ method: "POST", url: `/api/v1/leads/campaigns/${campaignId}/demo-discovery`, headers: authHeaders() });
     expect(response.statusCode).toBe(201);

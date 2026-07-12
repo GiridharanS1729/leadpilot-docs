@@ -2,6 +2,17 @@
 
 Last updated: 2026-07-12
 
+## Fresh campaign-run workflow
+
+- [x] Persist campaign runs, stage logs, raw records, source snapshots, progress counters, Apify IDs, dataset IDs, usage, retry counts, and errors.
+- [x] `POST /api/v1/campaigns/:id/runs` enqueues a persistent worker job instead of scraping in the HTTP request.
+- [x] Add campaign run list, detail, progress, logs, cancel, and retry endpoints.
+- [x] Build Actor input from current campaign values and configurable Apify field names/template/mappings.
+- [x] Worker starts a new Actor run, polls, fetches its new dataset once, imports, deduplicates, verifies, scores, and records partial AI failure without fake success.
+- [x] Campaign UI runs the backend workflow and polls database-backed progress without fake timers.
+- [x] Demo endpoints and simulated replies are unavailable when `DEMO_MODE=false`.
+- [ ] Live Apify end-to-end verification requires local credentials.
+
 ## Functional modules
 
 - [ ] 9.1 Authentication and onboarding

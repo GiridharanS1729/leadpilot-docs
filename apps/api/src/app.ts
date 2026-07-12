@@ -9,6 +9,7 @@ import { ZodError } from "zod";
 import { env } from "./lib/env.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { campaignRoutes } from "./modules/campaigns/routes.js";
+import { campaignRunRoutes } from "./modules/campaign-runs/routes.js";
 import { conversationRoutes } from "./modules/conversations/routes.js";
 import { dashboardRoutes } from "./modules/dashboard/routes.js";
 import { jobRoutes } from "./modules/jobs/routes.js";
@@ -32,6 +33,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(authRoutes, { prefix: "/api/v1/auth" });
   await app.register(settingsRoutes, { prefix: "/api/v1/settings" });
   await app.register(campaignRoutes, { prefix: "/api/v1/campaigns" });
+  await app.register(campaignRunRoutes, { prefix: "/api/v1/campaign-runs" });
   await app.register(leadRoutes, { prefix: "/api/v1/leads" });
   await app.register(conversationRoutes, { prefix: "/api/v1/conversations" });
   await app.register(proposalRoutes, { prefix: "/api/v1/proposals" });

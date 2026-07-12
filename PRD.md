@@ -1885,3 +1885,17 @@ Possible later additions:
 - Cloud deployment mode.
 - Template marketplace.
 - Team assignment and performance analytics.
+
+---
+
+## 22. Fresh Live Campaign Data
+
+When `DEMO_MODE=false`, every campaign execution must create a new persistent campaign run and start a new Apify Actor run using the campaign's current location, categories, filters, and requested lead count. An HTTP request may only create and enqueue the run; the persistent worker performs scraping, polling, dataset retrieval, import, deduplication, live website verification, scoring, audit generation, and statistics updates.
+
+Campaign run statuses are `QUEUED`, `STARTING`, `SCRAPING`, `FETCHING_DATASET`, `IMPORTING`, `DEDUPLICATING`, `VERIFYING_WEBSITES`, `SCORING`, `GENERATING_AUDITS`, `COMPLETED`, `PARTIALLY_COMPLETED`, `FAILED`, and `CANCELLED`. Runs must retain Actor input, Actor and dataset IDs, timestamps, record counters, errors, retries, usage, logs, raw records, and historical lead source snapshots. Dataset IDs must never be imported twice.
+
+The Apify Actor ID, input template, category field, city field, maximum-result field, dataset mappings, and contact mappings must be configurable. The API must provide campaign run creation/list, run detail, cancel, retry, logs, and progress endpoints. The UI must display database-backed stage, percentage, fetched and processed records, duplicates, websites checked, qualified leads, failed records, elapsed time, and latest activity using polling or server-sent events; simulated progress is prohibited.
+
+Live mode must never use hard-coded businesses, seeded lead JSON, cached datasets presented as fresh, mock provider success, fixed analytics, static verification, prewritten AI output, simulated conversations, or frontend-only actions. Provider failure must remain visible and retryable. Demo behavior is permitted only when `DEMO_MODE=true`, must be clearly labelled fictional, and must not silently call paid services.
+
+Freshness timestamps must be retained for source discovery/fetch, website verification, scoring, audit generation, contact, and refresh. Default stale periods are 30 days for source data, 7 days for website verification and scoring, and 14 days for AI audits. Refresh, reverify, rescore, regenerate, and rerun actions create new historical records rather than overwriting evidence.

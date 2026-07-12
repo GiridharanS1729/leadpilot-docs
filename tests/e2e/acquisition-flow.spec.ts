@@ -18,9 +18,12 @@ test("completes the local lead acquisition approval workflow", async ({ page }) 
   await page.getByRole("link", { name: "Campaigns" }).click();
   await page.getByRole("button", { name: "Create campaign" }).first().click();
   await page.getByLabel("Campaign name").fill("Bengaluru wellness");
-  await page.getByRole("button", { name: "Create and run demo discovery" }).click();
+  await page.getByRole("button", { name: "Create campaign", exact: true }).last().click();
+  await page.getByRole("button", { name: "Run campaign" }).click();
+  await expect(page.getByText("Campaign run completed with fresh data.")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name: "Review discovered leads" }).click();
   await expect(page.getByRole("heading", { name: "Leads" })).toBeVisible();
-  await expect(page.getByText(/22 leads/)).toBeVisible();
+  await expect(page.getByText(/20 leads/)).toBeVisible();
 
   await page.locator("tbody tr").first().getByRole("link", { name: /.+/ }).first().click();
   await page.getByRole("button", { name: "Verify website" }).click();
@@ -47,6 +50,6 @@ test("completes the local lead acquisition approval workflow", async ({ page }) 
 
   await page.getByRole("link", { name: "Dashboard" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-  await expect(page.getByText("22", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("20", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("1", { exact: true }).first()).toBeVisible();
 });

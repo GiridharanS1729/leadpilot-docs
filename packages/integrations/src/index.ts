@@ -1,5 +1,6 @@
 import { ApifyClient } from "apify-client";
 import { z } from "zod";
+export * from "./website-verifier.js";
 
 const runSchema = z.object({ id: z.string(), status: z.string(), defaultDatasetId: z.string().nullish(), startedAt: z.coerce.date().nullish(), finishedAt: z.coerce.date().nullish(), usageTotalUsd: z.number().nullish() });
 export interface ApifyRunInfo { id: string; status: string; datasetId: string | null; startedAt: Date | null; finishedAt: Date | null; usageTotalUsd: number | null }

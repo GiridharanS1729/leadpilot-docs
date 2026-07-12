@@ -81,10 +81,59 @@ model Campaign {
   categories             CampaignCategory[]
   leads                  Lead[]
   scrapeRuns             ScrapeRun[]
+  campaignRuns           CampaignRun[]
   tasks                  Task[]
 
   @@index([status, deletedAt])
   @@index([city])
+}
+
+model CampaignRun {
+  id                String               @id @default(cuid())
+  campaignId        String
+  apifyRunId        String?              @unique
+  actorId           String
+  inputPayload      String
+  status            String               @default("QUEUED")
+  progressPercent   Int                  @default(0)
+  currentMessage    String               @default("Campaign run queued")
+  startedAt         DateTime?
+  completedAt       DateTime?
+  rawRecordsCount   Int                  @default(0)
+  validRecordsCount Int                  @default(0)
+  duplicateCount    Int                  @default(0)
+  qualifiedCount    Int                  @default(0)
+  rejectedCount     Int                  @default(0)
+  failedRecordCount Int                  @default(0)
+  websitesChecked   Int                  @default(0)
+  recordsProcessed  Int                  @default(0)
+  errorDetails      String?
+  retryCount        Int                  @default(0)
+  apifyUsage        String?
+  datasetId         String?              @unique
+  datasetFetchedAt  DateTime?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  campaign          Campaign             @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  logs              CampaignRunLog[]
+  rawLeads          RawLead[]
+  sourceSnapshots   LeadSourceSnapshot[]
+
+  @@index([campaignId, createdAt])
+  @@index([status])
+}
+
+model CampaignRunLog {
+  id            String      @id @default(cuid())
+  campaignRunId String
+  level         String      @default("INFO")
+  stage         String
+  message       String
+  details       String      @default("{}")
+  createdAt     DateTime    @default(now())
+  campaignRun   CampaignRun @relation(fields: [campaignRunId], references: [id], onDelete: Cascade)
+
+  @@index([campaignRunId, createdAt])
 }
 
 model CampaignCategory {
@@ -117,85 +166,112 @@ model ScrapeRun {
 }
 
 model RawLead {
-  id             String     @id @default(cuid())
+  id             String       @id @default(cuid())
   scrapeRunId    String?
+  campaignRunId  String?
   source         String
   sourceRecordId String?
   rawData        String
-  importedAt     DateTime   @default(now())
-  scrapeRun      ScrapeRun? @relation(fields: [scrapeRunId], references: [id], onDelete: SetNull)
+  importedAt     DateTime     @default(now())
+  fetchedAt      DateTime     @default(now())
+  scrapeRun      ScrapeRun?   @relation(fields: [scrapeRunId], references: [id], onDelete: SetNull)
+  campaignRun    CampaignRun? @relation(fields: [campaignRunId], references: [id], onDelete: SetNull)
+
+  @@index([campaignRunId])
 }
 
 model Lead {
-  id              String                 @id @default(cuid())
-  campaignId      String
-  businessName    String
-  normalizedName  String
-  category        String
-  description     String?
-  phone           String?
-  whatsapp        String?
-  email           String?
-  instagramUrl    String?
-  facebookUrl     String?
-  linkedinUrl     String?
-  listingUrl      String?
-  address         String?
-  locality        String?
-  city            String
-  state           String?
-  postalCode      String?
-  country         String                 @default("India")
-  latitude        Float?
-  longitude       Float?
-  rating          Float?
-  reviewCount     Int?
-  openingHours    String?
-  websiteUrl      String?
-  businessStatus  String                 @default("ACTIVE")
-  locationCount   Int                    @default(1)
-  ownerName       String?
-  source          String
-  sourceUrl       String?
-  sourceRecordId  String?
-  rawSourceData   String                 @default("{}")
-  websiteStatus   String                 @default("UNKNOWN")
-  score           Int                    @default(0)
-  scoreConfidence Float                  @default(0)
-  pipelineStage   String                 @default("NEW")
-  consentStatus   String                 @default("NOT_CONTACTED")
-  expectedValue   Int?
-  wonValue        Int?
-  probability     Int                    @default(10)
-  nextAction      String?
-  followUpAt      DateTime?
-  lostReason      String?
-  isDemo          Boolean                @default(false)
-  deletedAt       DateTime?
-  discoveredAt    DateTime               @default(now())
-  updatedAt       DateTime               @updatedAt
-  campaign        Campaign               @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  sources         LeadSource[]
-  contacts        LeadContact[]
-  websiteChecks   LeadWebsiteCheck[]
-  scores          LeadScore[]
-  tags            LeadTag[]
-  audits          WebsiteAudit[]
-  outreachDrafts  OutreachDraft[]
-  conversations   Conversation[]
-  callLogs        CallLog[]
-  consentRecords  ConsentRecord[]
-  followUps       FollowUp[]
-  tasks           Task[]
-  stageHistory    PipelineStageHistory[]
-  proposals       Proposal[]
-  client          Client?
+  id                String                 @id @default(cuid())
+  campaignId        String
+  businessName      String
+  normalizedName    String
+  category          String
+  description       String?
+  phone             String?
+  whatsapp          String?
+  email             String?
+  instagramUrl      String?
+  facebookUrl       String?
+  linkedinUrl       String?
+  listingUrl        String?
+  address           String?
+  locality          String?
+  city              String
+  state             String?
+  postalCode        String?
+  country           String                 @default("India")
+  latitude          Float?
+  longitude         Float?
+  rating            Float?
+  reviewCount       Int?
+  openingHours      String?
+  websiteUrl        String?
+  businessStatus    String                 @default("ACTIVE")
+  locationCount     Int                    @default(1)
+  ownerName         String?
+  source            String
+  sourceUrl         String?
+  sourceRecordId    String?
+  rawSourceData     String                 @default("{}")
+  websiteStatus     String                 @default("UNKNOWN")
+  score             Int                    @default(0)
+  scoreConfidence   Float                  @default(0)
+  pipelineStage     String                 @default("NEW")
+  consentStatus     String                 @default("NOT_CONTACTED")
+  expectedValue     Int?
+  wonValue          Int?
+  probability       Int                    @default(10)
+  nextAction        String?
+  followUpAt        DateTime?
+  lostReason        String?
+  isDemo            Boolean                @default(false)
+  deletedAt         DateTime?
+  discoveredAt      DateTime               @default(now())
+  sourceFetchedAt   DateTime?
+  websiteVerifiedAt DateTime?
+  scoredAt          DateTime?
+  auditGeneratedAt  DateTime?
+  lastContactedAt   DateTime?
+  lastRefreshedAt   DateTime?
+  updatedAt         DateTime               @updatedAt
+  campaign          Campaign               @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  sources           LeadSource[]
+  sourceSnapshots   LeadSourceSnapshot[]
+  contacts          LeadContact[]
+  websiteChecks     LeadWebsiteCheck[]
+  scores            LeadScore[]
+  tags              LeadTag[]
+  audits            WebsiteAudit[]
+  outreachDrafts    OutreachDraft[]
+  conversations     Conversation[]
+  callLogs          CallLog[]
+  consentRecords    ConsentRecord[]
+  followUps         FollowUp[]
+  tasks             Task[]
+  stageHistory      PipelineStageHistory[]
+  proposals         Proposal[]
+  client            Client?
 
   @@unique([source, sourceRecordId])
   @@index([campaignId, pipelineStage, deletedAt])
   @@index([normalizedName, city])
   @@index([score])
   @@index([websiteStatus])
+}
+
+model LeadSourceSnapshot {
+  id             String      @id @default(cuid())
+  leadId         String
+  campaignRunId  String
+  source         String
+  sourceRecordId String?
+  rawData        String
+  fetchedAt      DateTime    @default(now())
+  lead           Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaignRun    CampaignRun @relation(fields: [campaignRunId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignRunId, leadId, sourceRecordId])
+  @@index([leadId, fetchedAt])
 }
 
 model LeadSource {
@@ -646,22 +722,24 @@ model Notification {
 }
 
 model Job {
-  id            String    @id @default(cuid())
-  type          String
-  payload       String
-  status        String    @default("PENDING")
-  priority      Int       @default(0)
-  attempts      Int       @default(0)
-  maxAttempts   Int       @default(3)
-  scheduledAt   DateTime  @default(now())
-  startedAt     DateTime?
-  completedAt   DateTime?
-  error         String?
-  lockOwner     String?
-  lockExpiresAt DateTime?
-  logs          String    @default("[]")
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  type           String
+  campaignRunId  String?
+  idempotencyKey String?   @unique
+  payload        String
+  status         String    @default("PENDING")
+  priority       Int       @default(0)
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(3)
+  scheduledAt    DateTime  @default(now())
+  startedAt      DateTime?
+  completedAt    DateTime?
+  error          String?
+  lockOwner      String?
+  lockExpiresAt  DateTime?
+  logs           String    @default("[]")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([status, scheduledAt, priority])
 }

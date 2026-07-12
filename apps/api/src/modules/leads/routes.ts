@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { fail, ok } from "../../lib/http.js";
 import { requireAuth } from "../../lib/policies.js";
+import { env } from "../../lib/env.js";
 import { verifyWebsite } from "../../services/website-verifier.js";
 import { demoBusinesses } from "./demo-data.js";
 
@@ -107,6 +108,7 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post("/campaigns/:id/demo-discovery", async (request, reply) => {
+    if (!env.DEMO_MODE) return fail(reply, request, 404, "DEMO_MODE_DISABLED", "Demo discovery is unavailable in live mode.");
     const params = idParams.safeParse(request.params);
     if (!params.success) return fail(reply, request, 400, "VALIDATION_ERROR", "A campaign ID is required.");
     const campaign = await prisma.campaign.findUnique({ where: { id: params.data.id }, include: { categories: true } });
@@ -179,6 +181,7 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
     const params = idParams.parse(request.params);
     const lead = await prisma.lead.findUnique({ where: { id: params.id } });
     if (!lead) return fail(reply, request, 404, "LEAD_NOT_FOUND", "The lead could not be found.");
+    if (!env.DEMO_MODE && !process.env.AI_PROVIDER) return fail(reply, request, 503, "AI_PROVIDER_UNAVAILABLE", "Configure an AI provider before generating a live audit.");
     const audit = await prisma.websiteAudit.create({ data: { leadId: lead.id, confidence: 0.91, provider: "DEMO", model: "deterministic-v1", promptVersion: "website-audit-v1", evidence: JSON.stringify([`Website status: ${lead.websiteStatus}`, `Business category: ${lead.category}`, `Review count: ${lead.reviewCount ?? "not available"}`]), content: JSON.stringify({ businessOverview: `${lead.businessName} is listed as a ${lead.category} in ${lead.city}.`, currentPresence: lead.websiteStatus, problems: lead.websiteStatus === "PROFESSIONAL_WEBSITE" ? [] : ["No verified professional website was found"], missedOpportunities: ["A dedicated site could provide service and contact information"], recommendedPages: ["Home", "Services", "About", "Contact"], recommendedFeatures: ["WhatsApp contact", "Map", "Enquiry form"], localSeo: ["Use consistent business name and location details"], suggestedPackage: lead.score >= 65 ? "Business Website" : "Starter Website", factLabel: "Detected facts are derived only from stored lead data; all opportunities are recommendations." }) } });
     await prisma.lead.update({ where: { id: lead.id }, data: { pipelineStage: "AUDIT_READY" } });
     return reply.status(201).send(ok(request, audit));
@@ -190,6 +193,7 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
     if (!body.success) return fail(reply, request, 400, "VALIDATION_ERROR", "Choose a valid channel and tone.", body.error.flatten());
     const lead = await prisma.lead.findUnique({ where: { id: params.id } });
     if (!lead) return fail(reply, request, 404, "LEAD_NOT_FOUND", "The lead could not be found.");
+    if (!env.DEMO_MODE && !process.env.AI_PROVIDER) return fail(reply, request, 503, "AI_PROVIDER_UNAVAILABLE", "Configure an AI provider before generating live outreach.");
     if (["OPTED_OUT", "DO_NOT_CONTACT"].includes(lead.consentStatus)) return fail(reply, request, 409, "CONTACT_PROHIBITED", "This lead cannot receive outreach because of its consent status.");
     const observation = lead.websiteStatus === "NO_WEBSITE" ? "I couldn't find a dedicated website for your business" : `I noticed your current online presence is listed as ${lead.websiteStatus.toLowerCase().replaceAll("_", " ")}`;
     const plainText = `Hi ${lead.ownerName ?? lead.businessName} — ${observation}. I build clear, mobile-friendly websites for local ${lead.category.toLowerCase()} businesses. Would you be open to a short, no-pressure website idea for ${lead.businessName}?`;

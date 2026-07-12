@@ -27,6 +27,8 @@ PRD mapping: 9.3–9.8, 10.4, 14–16, 18.
 - Implement manual and mapped CSV imports, provenance, deduplication groups, reversible merges, saved views, bulk actions, and exports.
 - Harden website verification with DNS/redirect SSRF controls, bounded responses, classification evidence, and manual correction.
 - Implement the SQLite job queue, worker locks/heartbeat, concurrency, retries/backoff, cancellation, schedules, dead-letter state, and job UI/API.
+- Route every campaign run through a persistent `CampaignRun` job that starts a fresh Apify Actor, polls it, imports its unique dataset, records raw snapshots, verifies websites, scores leads, generates current-data audits, and publishes database-backed progress.
+- Enforce strict demo/live separation and prevent live workflows from returning generated demo data or mock success.
 
 ## Milestone 3 — Outreach and unified conversations
 

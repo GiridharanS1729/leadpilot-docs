@@ -1,8 +1,8 @@
 import type { Job } from "@prisma/client";
 import { prisma } from "./index.js";
 
-export async function enqueueJob(type: string, payload: unknown, options: { priority?: number; maxAttempts?: number; scheduledAt?: Date } = {}): Promise<Job> {
-  return prisma.job.create({ data: { type, payload: JSON.stringify(payload), priority: options.priority ?? 0, maxAttempts: options.maxAttempts ?? 3, scheduledAt: options.scheduledAt ?? new Date() } });
+export async function enqueueJob(type: string, payload: unknown, options: { priority?: number; maxAttempts?: number; scheduledAt?: Date; campaignRunId?: string; idempotencyKey?: string } = {}): Promise<Job> {
+  return prisma.job.create({ data: { type, payload: JSON.stringify(payload), priority: options.priority ?? 0, maxAttempts: options.maxAttempts ?? 3, scheduledAt: options.scheduledAt ?? new Date(), campaignRunId: options.campaignRunId ?? null, idempotencyKey: options.idempotencyKey ?? null } });
 }
 
 export async function claimNextJob(workerId: string, leaseMs = 60_000): Promise<Job | null> {

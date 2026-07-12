@@ -60,6 +60,9 @@ The application must include:
 - Never commit API keys, passwords, tokens, or real credentials.
 - External integrations must have working adapters and demo fallbacks.
 - The core application must work without external API keys.
+- Demo data is permitted only when `DEMO_MODE=true` and must be clearly labelled.
+- When `DEMO_MODE=false`, every campaign run must enqueue a background job that starts a new Apify Actor run and imports only its newly generated dataset.
+- Live mode must never silently fall back to seeded data, simulated progress, mock integration success, or prewritten AI output.
 - Follow the design and coding rules in `STYLE_GUIDE.md`.
 - Use the architecture and skills described in `SKILLS.md`.
 - Follow every acceptance criterion in `PRD.md`.
@@ -88,6 +91,7 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
+```
 
 
 Also run the Playwright end-to-end tests and verify the complete demo workflow.

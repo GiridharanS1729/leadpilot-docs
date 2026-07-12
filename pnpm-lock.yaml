@@ -159,6 +159,9 @@ importers:
       '@leadpilot/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@leadpilot/integrations':
+        specifier: workspace:*
+        version: link:../../packages/integrations
       '@leadpilot/shared':
         specifier: workspace:*
         version: link:../../packages/shared

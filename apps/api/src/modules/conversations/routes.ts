@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { fail, ok } from "../../lib/http.js";
 import { requireAuth } from "../../lib/policies.js";
+import { env } from "../../lib/env.js";
 
 const paramsSchema = z.object({ id: z.string().min(1) });
 
@@ -10,6 +11,7 @@ export async function conversationRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", requireAuth);
   app.get("/", async (request) => ok(request, await prisma.conversation.findMany({ include: { lead: { select: { businessName: true } }, messages: { orderBy: { createdAt: "asc" } } }, orderBy: { updatedAt: "desc" } })));
   app.post("/leads/:id/simulate-reply", async (request, reply) => {
+    if (!env.DEMO_MODE) return fail(reply, request, 404, "DEMO_MODE_DISABLED", "Simulated replies are unavailable in live mode.");
     const { id } = paramsSchema.parse(request.params);
     const body = z.object({ message: z.string().trim().min(1).max(5000).default("Hi, can you share the price and some examples?") }).parse(request.body ?? {});
     const lead = await prisma.lead.findUnique({ where: { id } });
