@@ -47,7 +47,7 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
   app.get("/:id", async (request, reply) => {
     const params = idParams.safeParse(request.params);
     if (!params.success) return fail(reply, request, 400, "VALIDATION_ERROR", "A lead ID is required.");
-    const lead = await prisma.lead.findUnique({ where: { id: params.data.id }, include: { campaign: true, websiteChecks: { orderBy: { checkedAt: "desc" } }, scores: { orderBy: { createdAt: "desc" } }, audits: { orderBy: { createdAt: "desc" } }, outreachDrafts: { include: { approvals: true }, orderBy: { createdAt: "desc" } }, stageHistory: { orderBy: { changedAt: "desc" } } } });
+    const lead = await prisma.lead.findUnique({ where: { id: params.data.id }, include: { campaign: true, websiteChecks: { orderBy: { checkedAt: "desc" } }, scores: { orderBy: { createdAt: "desc" } }, audits: { orderBy: { createdAt: "desc" } }, outreachDrafts: { include: { approvals: true }, orderBy: { createdAt: "desc" } }, conversations: { include: { messages: { orderBy: { createdAt: "asc" } } }, orderBy: { updatedAt: "desc" } }, proposals: { include: { project: true }, orderBy: { createdAt: "desc" } }, stageHistory: { orderBy: { changedAt: "desc" } } } });
     if (!lead) return fail(reply, request, 404, "LEAD_NOT_FOUND", "The lead could not be found.");
     return ok(request, lead);
   });

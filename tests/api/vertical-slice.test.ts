@@ -10,11 +10,15 @@ let csrf = "";
 let campaignId = "";
 let leadId = "";
 let draftId = "";
+let conversationId = "";
+let proposalId = "";
 
 const authHeaders = (): Record<string, string> => ({ cookie, "x-csrf-token": csrf });
 
 beforeAll(async () => {
   await prisma.session.deleteMany();
+  await prisma.project.deleteMany();
+  await prisma.client.deleteMany();
   await prisma.campaign.deleteMany();
   await prisma.user.deleteMany();
   await prisma.appSetting.deleteMany({ where: { key: "onboarding" } });
@@ -90,5 +94,28 @@ describe("first acquisition vertical slice", () => {
     const metrics = dashboard.json<Envelope<{ metrics: { leadsDiscovered: number; interestedLeads: number } }>>().data.metrics;
     expect(metrics.leadsDiscovered).toBeGreaterThanOrEqual(20);
     expect(metrics.interestedLeads).toBeGreaterThanOrEqual(1);
+  });
+
+  it("records a simulated reply and produces an approval-required sales suggestion", async () => {
+    const reply = await app.inject({ method: "POST", url: `/api/v1/conversations/leads/${leadId}/simulate-reply`, headers: authHeaders(), payload: { message: "Can you share pricing and examples?" } });
+    expect(reply.statusCode).toBe(201);
+    conversationId = reply.json<Envelope<{ id: string }>>().data.id;
+    const suggestion = await app.inject({ method: "POST", url: `/api/v1/conversations/${conversationId}/suggest`, headers: authHeaders() });
+    expect(suggestion.statusCode).toBe(200);
+    expect(suggestion.json<Envelope<{ humanApprovalRequired: boolean }>>().data.humanApprovalRequired).toBe(true);
+  });
+
+  it("generates a PDF proposal and transactionally converts acceptance into a project", async () => {
+    const response = await app.inject({ method: "POST", url: `/api/v1/proposals/leads/${leadId}`, headers: authHeaders() });
+    expect(response.statusCode).toBe(201);
+    proposalId = response.json<Envelope<{ id: string; total: number }>>().data.id;
+    const pdf = await app.inject({ method: "GET", url: `/api/v1/proposals/${proposalId}/pdf`, headers: { cookie } });
+    expect(pdf.statusCode).toBe(200);
+    expect(pdf.headers["content-type"]).toContain("application/pdf");
+    expect(pdf.rawPayload.subarray(0, 4).toString()).toBe("%PDF");
+    const accepted = await app.inject({ method: "POST", url: `/api/v1/proposals/${proposalId}/accept`, headers: authHeaders() });
+    expect(accepted.statusCode).toBe(200);
+    expect(await prisma.project.count({ where: { proposalId } })).toBe(1);
+    expect((await prisma.lead.findUnique({ where: { id: leadId } }))?.pipelineStage).toBe("WON");
   });
 });

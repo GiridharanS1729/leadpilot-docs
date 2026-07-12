@@ -33,10 +33,20 @@ test("completes the local lead acquisition approval workflow", async ({ page }) 
   await expect(page.getByRole("button", { name: "Approve message" })).toBeVisible();
   await page.getByRole("button", { name: "Approve message" }).click();
   await page.getByRole("button", { name: "Mark as sent" }).click();
-  await page.getByLabel("Pipeline stage").selectOption("INTERESTED");
-  await expect(page.getByText("Interested", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Simulate demo reply" }).click();
+  await expect(page.getByText(/share pricing and a few examples/)).toBeVisible();
+  await page.getByRole("button", { name: "Generate suggested response" }).click();
+  await expect(page.getByText(/Business Website package starts/)).toBeVisible();
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect(page.getByRole("link", { name: "Download PDF" })).toBeVisible();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download PDF" }).click();
+  expect((await downloadPromise).suggestedFilename()).toMatch(/LP-.*\.pdf/);
+  await page.getByRole("button", { name: "Accept and create project" }).click();
+  await expect(page.getByText(/Project created:/)).toBeVisible();
 
   await page.getByRole("link", { name: "Dashboard" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByText("22", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("1", { exact: true }).first()).toBeVisible();
 });

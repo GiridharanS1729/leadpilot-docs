@@ -26,14 +26,14 @@ Last updated: 2026-07-12
 - [ ] 9.14 Instagram profile/copy/manual send/reply workflow and future adapter boundary
 - [ ] 9.15 SMTP configuration/testing, text/HTML send, templates, signature, failures/retry, and opt-out
 - [ ] 9.16 Click-to-call, scripts, call timing/outcome/notes/follow-up, summaries, objections, and interest
-- [ ] 9.17 Unified searchable/filterable inbox, thread state, attachment metadata, AI analysis, suggestions, and resolution
-- [ ] 9.18 Validated AI sales assistant responses with confidence, intent, action, approval flag, and reason
+- [ ] 9.17 Conversation storage, simulated reply, intent and suggestions work (unified inbox/filtering remains)
+- [x] 9.18 Demo sales responses include confidence, intent, action, approval flag, and reason
 - [ ] 9.19 Deterministic negotiation engine and approval requests for every restricted commitment
 - [ ] 9.20 Three seeded service packages (editing remains)
 - [ ] 9.21 CRM Kanban/table, accessible stage changes, history/duration, values, probability, next action, follow-up, win/loss
 - [ ] 9.22 Tasks, automated bounded follow-ups, reminders/recurrence, calendar views, ICS, and Google Calendar URL
-- [ ] 9.23 Proposal templates, fields, preview, totals, versions, PDF storage/download/email/status, and project conversion
-- [ ] 9.24 Transactional client/project creation, onboarding, requirements, payments, delivery milestones, and project stages
+- [ ] 9.23 Versioned proposal totals, PDF storage/download, status, and project conversion work (templates/preview/email remain)
+- [ ] 9.24 Transactional client/project creation and payment/delivery milestones work (management UI remains)
 - [ ] 9.25 Filtered funnel/performance/usage analytics with CSV and JSON exports
 - [ ] 9.26 Persistent notifications and complete audit-event coverage
 - [ ] 9.27 General, AI, Apify, WhatsApp, email, sales, data, and developer settings
@@ -90,20 +90,20 @@ Last updated: 2026-07-12
 - [ ] Manual WhatsApp and Instagram flows work
 - [ ] UltraMsg works when configured
 - [ ] SMTP works when configured
-- [ ] Inbox works
-- [ ] Reply suggestions work
+- [ ] Inbox works (conversation thread exists; unified inbox remains)
+- [x] Reply suggestions work in demo mode
 - [ ] Negotiation limits are enforced
 - [ ] Follow-ups work
 - [x] CRM stage updates and history work
-- [ ] Proposal PDFs work
-- [ ] Accepted proposals create projects
+- [x] Proposal PDFs work
+- [x] Accepted proposals create projects
 - [x] Dashboard values use database data
 - [ ] Backup and restore work
 - [ ] Demo data reset works
 - [ ] Responsive UI works
 - [ ] Unit tests pass
 - [ ] Integration tests pass
-- [ ] End-to-end tests pass
+- [x] Current complete demo lead-to-project end-to-end journey passes
 - [ ] Linting passes
 - [ ] Type checking passes
 - [ ] Production build succeeds

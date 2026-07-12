@@ -9,8 +9,10 @@ import { ZodError } from "zod";
 import { env } from "./lib/env.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { campaignRoutes } from "./modules/campaigns/routes.js";
+import { conversationRoutes } from "./modules/conversations/routes.js";
 import { dashboardRoutes } from "./modules/dashboard/routes.js";
 import { leadRoutes } from "./modules/leads/routes.js";
+import { proposalRoutes } from "./modules/proposals/routes.js";
 import { settingsRoutes } from "./modules/settings/routes.js";
 import { authPlugin } from "./plugins/auth.js";
 
@@ -29,6 +31,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(settingsRoutes, { prefix: "/api/v1/settings" });
   await app.register(campaignRoutes, { prefix: "/api/v1/campaigns" });
   await app.register(leadRoutes, { prefix: "/api/v1/leads" });
+  await app.register(conversationRoutes, { prefix: "/api/v1/conversations" });
+  await app.register(proposalRoutes, { prefix: "/api/v1/proposals" });
   await app.register(dashboardRoutes, { prefix: "/api/v1/dashboard" });
 
   app.setNotFoundHandler((request, reply) => reply.status(404).send({ error: { code: "ROUTE_NOT_FOUND", message: "The requested endpoint does not exist.", details: null }, meta: { requestId: request.id } }));
