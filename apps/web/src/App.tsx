@@ -1,0 +1,41 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { api, setCsrfToken } from "./lib/api";
+import { AppShell } from "./layouts/AppShell";
+import { AuthPage } from "./pages/AuthPage";
+import { CampaignsPage } from "./pages/CampaignsPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { LeadDetailPage } from "./pages/LeadDetailPage";
+import { LeadsPage } from "./pages/LeadsPage";
+import { OnboardingPage } from "./pages/OnboardingPage";
+
+interface AuthState { user: { id: string; name: string; email: string }; onboardingComplete: boolean }
+interface AuthContextValue { auth: AuthState | null; refresh: () => Promise<void>; loading: boolean }
+const AuthContext = createContext<AuthContextValue | null>(null);
+export const useAuth = (): AuthContextValue => useContext(AuthContext)!;
+
+function AuthProvider({ children }: { children: ReactNode }): ReactNode {
+  const [auth, setAuth] = useState<AuthState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const refresh = async (): Promise<void> => {
+    try {
+      const result = await api<AuthState & { csrfToken: string }>("/auth/me");
+      setCsrfToken(result.csrfToken); setAuth(result);
+    } catch { setCsrfToken(null); setAuth(null); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { void refresh(); }, []);
+  return <AuthContext.Provider value={{ auth, refresh, loading }}>{children}</AuthContext.Provider>;
+}
+
+function ProtectedRoutes(): ReactNode {
+  const { auth, loading } = useAuth();
+  if (loading) return <div className="center-page"><div className="spinner" aria-label="Loading" /></div>;
+  if (!auth) return <Navigate to="/auth" replace />;
+  if (!auth.onboardingComplete) return <Routes><Route path="*" element={<OnboardingPage />} /></Routes>;
+  return <Routes><Route element={<AppShell />}><Route index element={<DashboardPage />} /><Route path="campaigns" element={<CampaignsPage />} /><Route path="leads" element={<LeadsPage />} /><Route path="leads/:id" element={<LeadDetailPage />} /><Route path="*" element={<Navigate to="/" replace />} /></Route></Routes>;
+}
+
+export function App(): ReactNode {
+  return <AuthProvider><Routes><Route path="/auth" element={<AuthPage />} /><Route path="/*" element={<ProtectedRoutes />} /></Routes></AuthProvider>;
+}

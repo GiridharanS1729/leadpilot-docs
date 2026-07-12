@@ -1,0 +1,728 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String        @id @default(cuid())
+  email           String        @unique
+  passwordHash    String
+  recoveryKeyHash String
+  name            String
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  sessions        Session[]
+  activityLogs    ActivityLog[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  csrfToken String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model AppSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model IntegrationCredential {
+  id             String   @id @default(cuid())
+  provider       String   @unique
+  encryptedValue String
+  enabled        Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Campaign {
+  id                     String             @id @default(cuid())
+  name                   String
+  city                   String
+  state                  String?
+  country                String             @default("India")
+  monthlyClientTarget    Int
+  expectedCloseRate      Float
+  qualificationRate      Float
+  calculatedLeadQuantity Int
+  manualLeadQuantity     Int?
+  minimumRating          Float?
+  minimumReviewCount     Int?
+  maximumReviewCount     Int?
+  maximumLocations       Int                @default(2)
+  preferredChannels      String
+  minimumLeadScore       Int                @default(50)
+  dailyContactLimit      Int                @default(10)
+  excludedCategories     String             @default("[]")
+  excludedKeywords       String             @default("[]")
+  includeBrokenWebsites  Boolean            @default(true)
+  status                 String             @default("ACTIVE")
+  startDate              DateTime?
+  endDate                DateTime?
+  schedule               String?
+  preferredPackageId     String?
+  isDemo                 Boolean            @default(false)
+  deletedAt              DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  categories             CampaignCategory[]
+  leads                  Lead[]
+  scrapeRuns             ScrapeRun[]
+  tasks                  Task[]
+
+  @@index([status, deletedAt])
+  @@index([city])
+}
+
+model CampaignCategory {
+  id         String   @id @default(cuid())
+  campaignId String
+  name       String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, name])
+}
+
+model ScrapeRun {
+  id          String    @id @default(cuid())
+  campaignId  String
+  provider    String
+  externalId  String?
+  datasetId   String?
+  status      String    @default("PENDING")
+  input       String
+  metadata    String    @default("{}")
+  usage       String?
+  error       String?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  rawLeads    RawLead[]
+
+  @@index([campaignId, status])
+}
+
+model RawLead {
+  id             String     @id @default(cuid())
+  scrapeRunId    String?
+  source         String
+  sourceRecordId String?
+  rawData        String
+  importedAt     DateTime   @default(now())
+  scrapeRun      ScrapeRun? @relation(fields: [scrapeRunId], references: [id], onDelete: SetNull)
+}
+
+model Lead {
+  id              String                 @id @default(cuid())
+  campaignId      String
+  businessName    String
+  normalizedName  String
+  category        String
+  description     String?
+  phone           String?
+  whatsapp        String?
+  email           String?
+  instagramUrl    String?
+  facebookUrl     String?
+  linkedinUrl     String?
+  listingUrl      String?
+  address         String?
+  locality        String?
+  city            String
+  state           String?
+  postalCode      String?
+  country         String                 @default("India")
+  latitude        Float?
+  longitude       Float?
+  rating          Float?
+  reviewCount     Int?
+  openingHours    String?
+  websiteUrl      String?
+  businessStatus  String                 @default("ACTIVE")
+  locationCount   Int                    @default(1)
+  ownerName       String?
+  source          String
+  sourceUrl       String?
+  sourceRecordId  String?
+  rawSourceData   String                 @default("{}")
+  websiteStatus   String                 @default("UNKNOWN")
+  score           Int                    @default(0)
+  scoreConfidence Float                  @default(0)
+  pipelineStage   String                 @default("NEW")
+  consentStatus   String                 @default("NOT_CONTACTED")
+  expectedValue   Int?
+  wonValue        Int?
+  probability     Int                    @default(10)
+  nextAction      String?
+  followUpAt      DateTime?
+  lostReason      String?
+  isDemo          Boolean                @default(false)
+  deletedAt       DateTime?
+  discoveredAt    DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  campaign        Campaign               @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  sources         LeadSource[]
+  contacts        LeadContact[]
+  websiteChecks   LeadWebsiteCheck[]
+  scores          LeadScore[]
+  tags            LeadTag[]
+  audits          WebsiteAudit[]
+  outreachDrafts  OutreachDraft[]
+  conversations   Conversation[]
+  callLogs        CallLog[]
+  consentRecords  ConsentRecord[]
+  followUps       FollowUp[]
+  tasks           Task[]
+  stageHistory    PipelineStageHistory[]
+  proposals       Proposal[]
+  client          Client?
+
+  @@unique([source, sourceRecordId])
+  @@index([campaignId, pipelineStage, deletedAt])
+  @@index([normalizedName, city])
+  @@index([score])
+  @@index([websiteStatus])
+}
+
+model LeadSource {
+  id        String   @id @default(cuid())
+  leadId    String
+  source    String
+  sourceUrl String?
+  recordId  String?
+  rawData   String
+  createdAt DateTime @default(now())
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model LeadContact {
+  id         String   @id @default(cuid())
+  leadId     String
+  type       String
+  value      String
+  normalized String
+  isPrimary  Boolean  @default(false)
+  isValid    Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  lead       Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([type, normalized])
+}
+
+model LeadWebsiteCheck {
+  id                String   @id @default(cuid())
+  leadId            String
+  status            String
+  confidence        Float
+  evidence          String
+  httpStatus        Int?
+  finalUrl          String?
+  domain            String?
+  responseTimeMs    Int?
+  screenshotPath    String?
+  errorDetails      String?
+  manuallyCorrected Boolean  @default(false)
+  checkedAt         DateTime @default(now())
+  lead              Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, checkedAt])
+}
+
+model LeadScore {
+  id                   String   @id @default(cuid())
+  leadId               String
+  rulesScore           Int
+  aiScore              Int?
+  combinedScore        Int
+  confidence           Float
+  breakdown            String
+  explanation          String
+  recommendedPackageId String?
+  estimatedBudget      String?
+  recommendedChannel   String?
+  recommendedTime      String?
+  buyingSignals        String
+  riskIndicators       String
+  createdAt            DateTime @default(now())
+  lead                 Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model LeadTag {
+  id     String @id @default(cuid())
+  leadId String
+  name   String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, name])
+}
+
+model DuplicateGroup {
+  id              String   @id @default(cuid())
+  leadIds         String
+  suggestedWinner String?
+  status          String   @default("PENDING")
+  confidence      Float
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model LeadMerge {
+  id           String    @id @default(cuid())
+  winnerLeadId String
+  loserLeadId  String
+  beforeState  String
+  status       String    @default("MERGED")
+  mergedAt     DateTime  @default(now())
+  reversedAt   DateTime?
+}
+
+model WebsiteAudit {
+  id            String   @id @default(cuid())
+  leadId        String
+  content       String
+  evidence      String
+  confidence    Float
+  provider      String
+  model         String
+  promptVersion String
+  createdAt     DateTime @default(now())
+  lead          Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model OutreachTemplate {
+  id        String   @id @default(cuid())
+  name      String
+  channel   String
+  tone      String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model OutreachDraft {
+  id          String             @id @default(cuid())
+  leadId      String
+  channel     String
+  tone        String
+  subject     String?
+  plainText   String
+  html        String?
+  evidence    String
+  confidence  Float
+  provider    String
+  model       String
+  version     Int                @default(1)
+  status      String             @default("AWAITING_APPROVAL")
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  lead        Lead               @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  approvals   OutreachApproval[]
+}
+
+model OutreachApproval {
+  id        String        @id @default(cuid())
+  draftId   String
+  decision  String
+  note      String?
+  decidedAt DateTime      @default(now())
+  draft     OutreachDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+}
+
+model Conversation {
+  id          String    @id @default(cuid())
+  leadId      String
+  channel     String
+  status      String    @default("OPEN")
+  unreadCount Int       @default(0)
+  summary     String?
+  sentiment   String?
+  intent      String?
+  buyingStage String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  lead        Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  messages    Message[]
+}
+
+model Message {
+  id             String              @id @default(cuid())
+  conversationId String
+  direction      String
+  body           String
+  status         String
+  providerId     String?
+  metadata       String              @default("{}")
+  sentAt         DateTime?
+  createdAt      DateTime            @default(now())
+  conversation   Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  attachments    MessageAttachment[]
+}
+
+model MessageAttachment {
+  id        String  @id @default(cuid())
+  messageId String
+  fileName  String
+  mimeType  String
+  size      Int
+  path      String?
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+}
+
+model CallLog {
+  id         String    @id @default(cuid())
+  leadId     String
+  status     String
+  startedAt  DateTime?
+  endedAt    DateTime?
+  duration   Int?
+  outcome    String?
+  notes      String?
+  summary    String?
+  objections String    @default("[]")
+  interest   String?
+  nextAction String?
+  followUpAt DateTime?
+  lead       Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model ConsentRecord {
+  id        String   @id @default(cuid())
+  leadId    String
+  state     String
+  source    String
+  note      String?
+  createdAt DateTime @default(now())
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model FollowUp {
+  id          String    @id @default(cuid())
+  leadId      String
+  type        String
+  dueAt       DateTime
+  status      String    @default("PENDING")
+  attempt     Int       @default(0)
+  maxAttempts Int       @default(3)
+  completedAt DateTime?
+  lead        Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([status, dueAt])
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  leadId      String?
+  campaignId  String?
+  proposalId  String?
+  priority    String    @default("MEDIUM")
+  dueAt       DateTime?
+  reminderAt  DateTime?
+  recurrence  String?
+  status      String    @default("OPEN")
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  lead        Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaign    Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  proposal    Proposal? @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+}
+
+model CalendarEvent {
+  id          String    @id @default(cuid())
+  type        String
+  title       String
+  description String?
+  startsAt    DateTime
+  endsAt      DateTime?
+  entityType  String?
+  entityId    String?
+  createdAt   DateTime  @default(now())
+
+  @@index([startsAt])
+}
+
+model PipelineStageHistory {
+  id        String   @id @default(cuid())
+  leadId    String
+  fromStage String?
+  toStage   String
+  changedAt DateTime @default(now())
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model ServicePackage {
+  id           String     @id @default(cuid())
+  name         String     @unique
+  description  String
+  price        Int
+  pages        Int
+  features     String
+  revisions    Int
+  deliveryDays Int
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  proposals    Proposal[]
+  projects     Project[]
+}
+
+model NegotiationRule {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model NegotiationApproval {
+  id        String    @id @default(cuid())
+  leadId    String
+  action    String
+  requested String
+  reason    String
+  status    String    @default("PENDING")
+  decidedAt DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model Proposal {
+  id               String            @id @default(cuid())
+  number           String            @unique
+  leadId           String
+  servicePackageId String?
+  status           String            @default("DRAFT")
+  preparedAt       DateTime          @default(now())
+  expiresAt        DateTime
+  title            String
+  content          String
+  subtotal         Int
+  discount         Int               @default(0)
+  tax              Int               @default(0)
+  total            Int
+  advanceAmount    Int
+  pdfPath          String?
+  acceptedAt       DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  lead             Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  servicePackage   ServicePackage?   @relation(fields: [servicePackageId], references: [id], onDelete: SetNull)
+  versions         ProposalVersion[]
+  items            ProposalItem[]
+  tasks            Task[]
+  project          Project?
+
+  @@index([leadId, status])
+}
+
+model ProposalVersion {
+  id         String   @id @default(cuid())
+  proposalId String
+  version    Int
+  snapshot   String
+  createdAt  DateTime @default(now())
+  proposal   Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+
+  @@unique([proposalId, version])
+}
+
+model ProposalItem {
+  id          String   @id @default(cuid())
+  proposalId  String
+  description String
+  quantity    Int      @default(1)
+  unitPrice   Int
+  total       Int
+  proposal    Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+}
+
+model Client {
+  id           String    @id @default(cuid())
+  leadId       String    @unique
+  name         String
+  businessName String
+  email        String?
+  phone        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  lead         Lead      @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  projects     Project[]
+}
+
+model Project {
+  id                String             @id @default(cuid())
+  clientId          String
+  proposalId        String?            @unique
+  servicePackageId  String?
+  name              String
+  scope             String
+  startDate         DateTime
+  dueDate           DateTime
+  status            String             @default("ONBOARDING")
+  price             Int
+  advance           Int
+  amountPaid        Int                @default(0)
+  balance           Int
+  domainStatus      String             @default("PENDING")
+  hostingStatus     String             @default("PENDING")
+  contentStatus     String             @default("PENDING")
+  designStatus      String             @default("PENDING")
+  developmentStatus String             @default("PENDING")
+  reviewStatus      String             @default("PENDING")
+  deploymentStatus  String             @default("PENDING")
+  maintenanceStatus String             @default("NOT_STARTED")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  client            Client             @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  proposal          Proposal?          @relation(fields: [proposalId], references: [id], onDelete: SetNull)
+  servicePackage    ServicePackage?    @relation(fields: [servicePackageId], references: [id], onDelete: SetNull)
+  milestones        ProjectMilestone[]
+  payments          PaymentMilestone[]
+}
+
+model ProjectMilestone {
+  id          String    @id @default(cuid())
+  projectId   String
+  title       String
+  description String?
+  dueAt       DateTime?
+  status      String    @default("PENDING")
+  completedAt DateTime?
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model PaymentMilestone {
+  id        String    @id @default(cuid())
+  projectId String
+  title     String
+  amount    Int
+  dueAt     DateTime?
+  status    String    @default("PENDING")
+  paidAt    DateTime?
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  action      String
+  entity      String
+  entityId    String?
+  beforeState String?
+  afterState  String?
+  ip          String?
+  metadata    String   @default("{}")
+  createdAt   DateTime @default(now())
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+model Notification {
+  id         String    @id @default(cuid())
+  type       String
+  title      String
+  message    String
+  entityType String?
+  entityId   String?
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model Job {
+  id            String    @id @default(cuid())
+  type          String
+  payload       String
+  status        String    @default("PENDING")
+  priority      Int       @default(0)
+  attempts      Int       @default(0)
+  maxAttempts   Int       @default(3)
+  scheduledAt   DateTime  @default(now())
+  startedAt     DateTime?
+  completedAt   DateTime?
+  error         String?
+  lockOwner     String?
+  lockExpiresAt DateTime?
+  logs          String    @default("[]")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, scheduledAt, priority])
+}
+
+model AiRequestLog {
+  id            String   @id @default(cuid())
+  feature       String
+  provider      String
+  model         String
+  promptVersion String
+  status        String
+  latencyMs     Int
+  inputTokens   Int?
+  outputTokens  Int?
+  error         String?
+  createdAt     DateTime @default(now())
+}
+
+model IntegrationLog {
+  id          String   @id @default(cuid())
+  integration String
+  action      String
+  status      String
+  entityId    String?
+  requestId   String?
+  details     String   @default("{}")
+  createdAt   DateTime @default(now())
+}
+
+model WebhookEvent {
+  id             String    @id @default(cuid())
+  provider       String
+  externalId     String?
+  payload        String
+  signatureValid Boolean
+  status         String
+  processedAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([provider, externalId])
+}
+
+model ExportJob {
+  id          String    @id @default(cuid())
+  type        String
+  format      String
+  filters     String
+  status      String    @default("PENDING")
+  path        String?
+  error       String?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model BackupRecord {
+  id        String   @id @default(cuid())
+  version   String
+  path      String
+  checksum  String
+  size      Int
+  type      String
+  status    String
+  createdAt DateTime @default(now())
+}

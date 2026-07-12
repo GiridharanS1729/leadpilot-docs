@@ -1,0 +1,9 @@
+import "fastify";
+
+declare module "fastify" {
+  interface FastifyRequest {
+    userId: string | null;
+    sessionId: string | null;
+    csrfToken: string | null;
+  }
+}

@@ -1,0 +1,94 @@
+import { PrismaClient } from "@prisma/client";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildApp } from "../../apps/api/src/app.js";
+
+interface Envelope<T> { data: T }
+const prisma = new PrismaClient();
+let app: Awaited<ReturnType<typeof buildApp>>;
+let cookie = "";
+let csrf = "";
+let campaignId = "";
+let leadId = "";
+let draftId = "";
+
+const authHeaders = (): Record<string, string> => ({ cookie, "x-csrf-token": csrf });
+
+beforeAll(async () => {
+  await prisma.session.deleteMany();
+  await prisma.campaign.deleteMany();
+  await prisma.user.deleteMany();
+  await prisma.appSetting.deleteMany({ where: { key: "onboarding" } });
+  app = await buildApp();
+});
+
+afterAll(async () => { await app.close(); await prisma.$disconnect(); });
+
+describe("first acquisition vertical slice", () => {
+  it("registers the first administrator and issues a protected session", async () => {
+    const response = await app.inject({ method: "POST", url: "/api/v1/auth/register", payload: { name: "Demo Owner", email: "owner@example.test", password: "correct-horse-local" } });
+    expect(response.statusCode).toBe(201);
+    const body = response.json<Envelope<{ csrfToken: string; recoveryKey: string }>>().data;
+    expect(body.recoveryKey.length).toBeGreaterThan(20);
+    csrf = body.csrfToken;
+    cookie = response.cookies.find((value) => value.name === "leadpilot_session")?.value ? `leadpilot_session=${response.cookies.find((value) => value.name === "leadpilot_session")!.value}` : "";
+    expect(cookie).toContain("leadpilot_session=");
+  });
+
+  it("rejects state changes without the session CSRF token", async () => {
+    const response = await app.inject({ method: "PUT", url: "/api/v1/settings/onboarding", headers: { cookie }, payload: {} });
+    expect(response.statusCode).toBe(403);
+  });
+
+  it("completes onboarding with deterministic sales boundaries", async () => {
+    const response = await app.inject({ method: "PUT", url: "/api/v1/settings/onboarding", headers: authHeaders(), payload: { businessName: "Demo Web Studio", ownerName: "Demo Owner", email: "owner@example.test", phone: "+919800001111", city: "Bengaluru", portfolioUrl: "", businessDescription: "Professional local business website design and development.", currency: "INR", timezone: "Asia/Kolkata", minimumProjectPrice: 10000, preferredProjectPrice: 18000, maximumAutomaticDiscount: 5, requiredAdvancePercentage: 50, defaultDeliveryDays: 10, includedRevisions: 2, workingHours: "Monday-Friday 09:30-18:00", aiProvider: "demo", demoMode: true } });
+    expect(response.statusCode).toBe(200);
+  });
+
+  it("creates a campaign using the PRD lead-volume calculation", async () => {
+    const response = await app.inject({ method: "POST", url: "/api/v1/campaigns", headers: authHeaders(), payload: { name: "Bengaluru wellness", city: "Bengaluru", state: "Karnataka", country: "India", categories: ["Dentist", "Salon"], monthlyClientTarget: 3, expectedCloseRate: 0.1, qualificationRate: 0.35, manualLeadQuantity: null, minimumRating: 4, minimumReviewCount: 10, maximumReviewCount: 300, maximumLocations: 2, preferredChannels: ["WHATSAPP", "EMAIL"], minimumLeadScore: 50, dailyContactLimit: 10, includeBrokenWebsites: true } });
+    expect(response.statusCode).toBe(201);
+    const campaign = response.json<Envelope<{ id: string; calculatedLeadQuantity: number }>>().data;
+    campaignId = campaign.id;
+    expect(campaign.calculatedLeadQuantity).toBe(86);
+  });
+
+  it("imports at least twenty labelled fictional leads through demo discovery", async () => {
+    const response = await app.inject({ method: "POST", url: `/api/v1/leads/campaigns/${campaignId}/demo-discovery`, headers: authHeaders() });
+    expect(response.statusCode).toBe(201);
+    expect(response.json<Envelope<{ total: number }>>().data.total).toBeGreaterThanOrEqual(20);
+    const list = await app.inject({ method: "GET", url: `/api/v1/leads?campaignId=${campaignId}`, headers: { cookie } });
+    const leads = list.json<Envelope<{ items: Array<{ id: string; isDemo: boolean }> }>>().data.items;
+    expect(leads.every((lead) => lead.isDemo)).toBe(true);
+    leadId = leads[0]!.id;
+  });
+
+  it("verifies and scores a lead with stored evidence", async () => {
+    const verification = await app.inject({ method: "POST", url: `/api/v1/leads/${leadId}/verify-website`, headers: authHeaders() });
+    expect(verification.statusCode).toBe(200);
+    expect(JSON.parse(verification.json<Envelope<{ evidence: string }>>().data.evidence).length).toBeGreaterThan(0);
+    const scoring = await app.inject({ method: "POST", url: `/api/v1/leads/${leadId}/score`, headers: authHeaders() });
+    expect(scoring.statusCode).toBe(200);
+    expect(scoring.json<Envelope<{ combinedScore: number }>>().data.combinedScore).toBeGreaterThan(0);
+  });
+
+  it("generates an evidence-labelled audit and approval-gated outreach", async () => {
+    expect((await app.inject({ method: "POST", url: `/api/v1/leads/${leadId}/audit`, headers: authHeaders() })).statusCode).toBe(201);
+    const outreach = await app.inject({ method: "POST", url: `/api/v1/leads/${leadId}/outreach`, headers: authHeaders(), payload: { channel: "WHATSAPP", tone: "FRIENDLY" } });
+    expect(outreach.statusCode).toBe(201);
+    const draft = outreach.json<Envelope<{ id: string; status: string }>>().data;
+    draftId = draft.id;
+    expect(draft.status).toBe("AWAITING_APPROVAL");
+    expect((await app.inject({ method: "POST", url: `/api/v1/leads/${draftId}/mark-sent`, headers: authHeaders() })).statusCode).toBe(409);
+    expect((await app.inject({ method: "POST", url: `/api/v1/leads/${draftId}/approve`, headers: authHeaders() })).statusCode).toBe(200);
+    expect((await app.inject({ method: "POST", url: `/api/v1/leads/${draftId}/mark-sent`, headers: authHeaders() })).statusCode).toBe(200);
+  });
+
+  it("persists CRM changes and database-backed dashboard values", async () => {
+    expect((await app.inject({ method: "PATCH", url: `/api/v1/leads/${leadId}/stage`, headers: authHeaders(), payload: { stage: "INTERESTED" } })).statusCode).toBe(200);
+    const dashboard = await app.inject({ method: "GET", url: "/api/v1/dashboard", headers: { cookie } });
+    expect(dashboard.statusCode).toBe(200);
+    const metrics = dashboard.json<Envelope<{ metrics: { leadsDiscovered: number; interestedLeads: number } }>>().data.metrics;
+    expect(metrics.leadsDiscovered).toBeGreaterThanOrEqual(20);
+    expect(metrics.interestedLeads).toBeGreaterThanOrEqual(1);
+  });
+});
