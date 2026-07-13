@@ -11,6 +11,7 @@ import { OnboardingPage } from "./pages/OnboardingPage";
 
 interface AuthState { user: { id: string; name: string; email: string }; onboardingComplete: boolean }
 interface AuthContextValue { auth: AuthState | null; refresh: () => Promise<void>; loading: boolean }
+const authStorageKey = "leadpilot_logged_in";
 const AuthContext = createContext<AuthContextValue | null>(null);
 export const useAuth = (): AuthContextValue => useContext(AuthContext)!;
 
@@ -20,8 +21,8 @@ function AuthProvider({ children }: { children: ReactNode }): ReactNode {
   const refresh = async (): Promise<void> => {
     try {
       const result = await api<AuthState & { csrfToken: string }>("/auth/me");
-      setCsrfToken(result.csrfToken); setAuth(result);
-    } catch { setCsrfToken(null); setAuth(null); }
+      setCsrfToken(result.csrfToken); setAuth(result); localStorage.setItem(authStorageKey, "true");
+    } catch { setCsrfToken(null); setAuth(null); localStorage.removeItem(authStorageKey); }
     finally { setLoading(false); }
   };
   useEffect(() => { void refresh(); }, []);
