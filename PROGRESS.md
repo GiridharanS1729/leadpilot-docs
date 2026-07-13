@@ -29,6 +29,7 @@ Last updated: 2026-07-13
 - [ ] 9.1 Authentication and onboarding
 - [x] First-time admin registration
 - [x] Refresh authentication from the secure session cookie and persist the signed-in UI status in local storage.
+- [x] Persist completed profile state in SQLite and keep login sessions valid for 30 days.
 - [ ] Login, logout, password change, recovery key, persistent expiry-bound sessions
 - [ ] HTTP-only cookies, CSRF protection, protected routes, and login rate limiting
 - [ ] Complete onboarding fields, optional credentials, and demo-mode selection

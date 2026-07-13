@@ -8,7 +8,7 @@ import { fail, ok } from "../../lib/http.js";
 import { requireAuth } from "../../lib/policies.js";
 import { sessionCookieName } from "../../plugins/auth.js";
 
-const sessionDurationMs = 12 * 60 * 60 * 1000;
+const sessionDurationMs = 30 * 24 * 60 * 60 * 1000;
 
 async function createSession(reply: FastifyReply, userId: string): Promise<{ csrfToken: string }> {
   const rawToken = randomBytes(32).toString("base64url");
@@ -61,10 +61,11 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get("/me", { preHandler: requireAuth }, async (request, reply) => {
-    const user = request.userId ? await prisma.user.findUnique({ where: { id: request.userId }, select: { id: true, name: true, email: true } }) : null;
+    const user = request.userId ? await prisma.user.findUnique({ where: { id: request.userId }, select: { id: true, name: true, email: true, onboardingComplete: true } }) : null;
     if (!user) return fail(reply, request, 401, "AUTHENTICATION_REQUIRED", "Log in to continue.");
-    const onboarding = await prisma.appSetting.findUnique({ where: { key: "onboarding" } });
-    return ok(request, { user, csrfToken: request.csrfToken, onboardingComplete: Boolean(onboarding) });
+    const session = request.sessionId ? await prisma.session.findUnique({ where: { id: request.sessionId } }) : null; const rawToken = request.cookies[sessionCookieName];
+    if (session && rawToken && session.expiresAt.getTime() - session.createdAt.getTime() < sessionDurationMs) { const expiresAt = new Date(session.createdAt.getTime() + sessionDurationMs); await prisma.session.update({ where: { id: session.id }, data: { expiresAt } }); reply.setCookie(sessionCookieName, rawToken, { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000)) }); }
+    return ok(request, { user: { id: user.id, name: user.name, email: user.email }, csrfToken: request.csrfToken, onboardingComplete: user.onboardingComplete });
   });
 
   app.post("/logout", { preHandler: requireAuth }, async (request, reply) => {
