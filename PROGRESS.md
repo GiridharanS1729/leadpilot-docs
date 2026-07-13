@@ -12,6 +12,8 @@ Last updated: 2026-07-13
 - [x] Campaign UI runs the backend workflow and polls database-backed progress without fake timers.
 - [x] Demo endpoints and simulated replies are unavailable when `DEMO_MODE=false`.
 - [x] Live-mode dashboard, campaign counts, lead lists, and exports exclude demo records and rank the strongest opportunities first.
+- [x] Require a campaign target title, dynamic location, and requested lead count with a default of ten.
+- [x] Restrict live discovery and imports to open businesses with no listed website and at least one Instagram, Facebook, or LinkedIn profile.
 - [ ] Live Apify end-to-end verification requires local credentials.
 
 ## Functional modules

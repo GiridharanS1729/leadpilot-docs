@@ -10,14 +10,14 @@ const idParams = z.object({ id: z.string().min(1) });
 const activeRunStatuses = ["QUEUED", "STARTING", "SCRAPING", "FETCHING_DATASET", "IMPORTING", "DEDUPLICATING", "VERIFYING_WEBSITES", "SCORING", "GENERATING_AUDITS"];
 
 function applyCampaignInput(template: Record<string, unknown>, campaign: { city: string; state: string | null; country: string; calculatedLeadQuantity: number; manualLeadQuantity: number | null; categories: Array<{ name: string }> }, fields: { category: string; city: string; maximum: string }): Record<string, unknown> {
-  return { ...template, [fields.city]: [campaign.city, campaign.state, campaign.country].filter(Boolean).join(", "), [fields.category]: campaign.categories.map(({ name }) => name), [fields.maximum]: campaign.manualLeadQuantity ?? campaign.calculatedLeadQuantity };
+  return { ...template, website: "withoutWebsite", skipClosedPlaces: true, scrapeContacts: false, scrapeSocialMediaProfiles: { facebooks: true, instagrams: true, youtubes: false, tiktoks: false, twitters: false }, [fields.city]: [campaign.city, campaign.state, campaign.country].filter(Boolean).join(", "), [fields.category]: campaign.categories.map(({ name }) => name), [fields.maximum]: campaign.manualLeadQuantity ?? campaign.calculatedLeadQuantity };
 }
 
 export async function campaignRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", requireAuth);
 
   app.get("/", async (request) => ok(request, await prisma.campaign.findMany({
-    where: { deletedAt: null }, include: { categories: true, _count: { select: { leads: { where: env.DEMO_MODE ? {} : { isDemo: false } } } } }, orderBy: [{ expectedCloseRate: "desc" }, { qualificationRate: "desc" }, { createdAt: "desc" }]
+    where: { deletedAt: null }, include: { categories: true, _count: { select: { leads: { where: env.DEMO_MODE ? {} : { isDemo: false, websiteUrl: null, OR: [{ instagramUrl: { not: null } }, { facebookUrl: { not: null } }, { linkedinUrl: { not: null } }] } } } } }, orderBy: [{ expectedCloseRate: "desc" }, { qualificationRate: "desc" }, { createdAt: "desc" }]
   })));
 
   app.post("/", async (request, reply) => {

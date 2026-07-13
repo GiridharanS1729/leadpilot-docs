@@ -8,7 +8,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
   app.get("/", { preHandler: requireAuth }, async (request) => {
     const start = new Date();
     start.setDate(1); start.setHours(0, 0, 0, 0);
-    const visibleLeadWhere = { deletedAt: null, ...(env.DEMO_MODE ? {} : { isDemo: false }) };
+    const visibleLeadWhere = { deletedAt: null, ...(env.DEMO_MODE ? {} : { isDemo: false, websiteUrl: null, OR: [{ instagramUrl: { not: null } }, { facebookUrl: { not: null } }, { linkedinUrl: { not: null } }] }) };
     const [campaigns, leads, qualified, contacted, replied, interested, meetings, won, lost, proposalsSent, projects, followUps, failedJobs, sources, categories, cities, activity, priority] = await prisma.$transaction([
       prisma.campaign.findMany({ where: { status: "ACTIVE", deletedAt: null }, select: { monthlyClientTarget: true } }),
       prisma.lead.count({ where: visibleLeadWhere }),
