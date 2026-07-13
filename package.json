@@ -18,6 +18,7 @@
     "test:e2e": "playwright test",
     "db:generate": "prisma generate",
     "db:migrate": "prisma db push",
+    "db:migrate:sqlite": "tsx scripts/migrate-sqlite-to-supabase.ts",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "worker": "pnpm --filter @leadpilot/worker dev"

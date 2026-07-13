@@ -47,6 +47,7 @@ Last updated: 2026-07-13
 - [x] Preserve and visibly select the lead scope from URL parameters, including campaign-run navigation.
 - [x] Add live Pipeline and Automations workspace tabs with polling and job retry/cancel controls.
 - [x] Store application data in Supabase PostgreSQL and add live Inbox, Proposals, and Tasks tabs.
+- [x] Transactionally migrate and verify all existing SQLite application records in Supabase.
 - [ ] 9.9 Complete lead detail information, history, timeline, raw data, logs, and required actions
 - [ ] 9.10 Evidence-based personalised website audits with labelled facts and recommendations
 - [ ] 9.11 Multi-channel outreach, consent enforcement, approval queue, edit/reject/regenerate/copy/schedule/send
