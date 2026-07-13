@@ -45,6 +45,7 @@ Last updated: 2026-07-13
 - [ ] 9.7 Rules, optional AI, combined score, confidence, breakdown, recommendations, intent, and risk
 - [ ] 9.8 Paginated lead table/card views, sorting, search, filters, columns, bulk actions, saved views, and exports
 - [x] Preserve and visibly select the lead scope from URL parameters, including campaign-run navigation.
+- [x] Add live Pipeline and Automations workspace tabs with polling and job retry/cancel controls.
 - [ ] 9.9 Complete lead detail information, history, timeline, raw data, logs, and required actions
 - [ ] 9.10 Evidence-based personalised website audits with labelled facts and recommendations
 - [ ] 9.11 Multi-channel outreach, consent enforcement, approval queue, edit/reject/regenerate/copy/schedule/send

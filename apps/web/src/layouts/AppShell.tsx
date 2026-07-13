@@ -1,10 +1,10 @@
-import { Bell, BriefcaseBusiness, LayoutDashboard, LogOut, Megaphone, Menu, Moon, Search, Settings, Sun, Users } from "lucide-react";
+import { Bell, BriefcaseBusiness, Kanban, LayoutDashboard, LogOut, Megaphone, Menu, Moon, Search, Settings, Sun, Users, Workflow } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../App";
 import { api, setCsrfToken } from "../lib/api";
 
-const navigation = [{ to: "/", label: "Dashboard", icon: LayoutDashboard }, { to: "/campaigns", label: "Campaigns", icon: Megaphone }, { to: "/leads", label: "Leads", icon: Users }];
+const navigation = [{ to: "/", label: "Dashboard", icon: LayoutDashboard }, { to: "/campaigns", label: "Campaigns", icon: Megaphone }, { to: "/leads", label: "Leads", icon: Users }, { to: "/pipeline", label: "Pipeline", icon: Kanban }, { to: "/automations", label: "Automations", icon: Workflow }];
 
 export function AppShell(): ReactNode {
   const { auth, refresh } = useAuth(); const navigate = useNavigate();
