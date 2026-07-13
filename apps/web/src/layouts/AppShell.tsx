@@ -15,7 +15,7 @@ export function AppShell(): ReactNode {
     <aside className={`sidebar ${open ? "open" : ""}`}>
       <div className="brand"><span className="brand-mark">LP</span><span>LeadPilot Local</span></div>
       <nav aria-label="Primary navigation">{navigation.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end={to === "/"} onClick={() => setOpen(false)}><Icon />{label}</NavLink>)}</nav>
-      <div className="sidebar-bottom"><button className="nav-button"><Settings />Settings</button><p className="local-note"><span className="status-dot" />Local demo mode</p></div>
+      <div className="sidebar-bottom"><NavLink to="/settings"><Settings />Settings</NavLink><p className="local-note"><span className="status-dot" />Local data</p></div>
     </aside>
     {open && <button className="scrim" aria-label="Close navigation" onClick={() => setOpen(false)} />}
     <div className="app-content">

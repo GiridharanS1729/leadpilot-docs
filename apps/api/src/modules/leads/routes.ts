@@ -131,9 +131,9 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get("/", async (request, reply) => {
-    const query = z.object({ page: z.coerce.number().int().positive().default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20), search: z.string().optional(), campaignId: z.string().optional(), stage: z.string().optional() }).safeParse(request.query);
+    const query = z.object({ page: z.coerce.number().int().positive().default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20), search: z.string().optional(), campaignId: z.string().optional(), campaignRunId: z.string().optional(), stage: z.string().optional() }).safeParse(request.query);
     if (!query.success) return fail(reply, request, 400, "VALIDATION_ERROR", "Check the lead filters.", query.error.flatten());
-    const where = { deletedAt: null, ...(env.DEMO_MODE ? {} : { isDemo: false, websiteUrl: null, OR: [{ instagramUrl: { not: null } }, { facebookUrl: { not: null } }, { linkedinUrl: { not: null } }] }), ...(query.data.campaignId ? { campaignId: query.data.campaignId } : {}), ...(query.data.stage ? { pipelineStage: query.data.stage } : {}), ...(query.data.search ? { businessName: { contains: query.data.search } } : {}) };
+    const where = { deletedAt: null, ...(env.DEMO_MODE ? {} : { isDemo: false, websiteUrl: null, OR: [{ instagramUrl: { not: null } }, { facebookUrl: { not: null } }, { linkedinUrl: { not: null } }] }), ...(query.data.campaignId ? { campaignId: query.data.campaignId } : {}), ...(query.data.campaignRunId ? { sourceSnapshots: { some: { campaignRunId: query.data.campaignRunId } } } : {}), ...(query.data.stage ? { pipelineStage: query.data.stage } : {}), ...(query.data.search ? { businessName: { contains: query.data.search } } : {}) };
     const [items, total] = await prisma.$transaction([
       prisma.lead.findMany({ where, include: { campaign: { select: { name: true } }, scores: { orderBy: { createdAt: "desc" }, take: 1 } }, orderBy: [{ score: "desc" }, { scoreConfidence: "desc" }, { rating: "desc" }, { reviewCount: "desc" }, { discoveredAt: "desc" }], skip: (query.data.page - 1) * query.data.pageSize, take: query.data.pageSize }),
       prisma.lead.count({ where })

@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { claimNextJob, completeJob, failJob, heartbeatJob, prisma, type Prisma } from "@leadpilot/database";
-import { ApifyAdapter, mapApifyRecord, verifyLiveWebsite } from "@leadpilot/integrations";
+import { ApifyAdapter, decryptCredential, mapApifyRecord, verifyLiveWebsite } from "@leadpilot/integrations";
 import { scoreLead } from "@leadpilot/shared";
 
 const workerId = `worker-${randomUUID()}`;
@@ -56,7 +56,7 @@ async function enrichLeads(runId: string, leadIds: string[], demo: boolean): Pro
 }
 
 async function liveCampaignRun(runId: string): Promise<void> {
-  const token = process.env.APIFY_API_TOKEN; if (!token) throw new Error("APIFY_API_TOKEN is required for live campaign runs."); const run = await prisma.campaignRun.findUniqueOrThrow({ where: { id: runId } }); const payload = JSON.parse(run.inputPayload) as { actorInput: Record<string, unknown>; datasetMappings: Record<string, string> }; const apify = new ApifyAdapter(token);
+  const credential = await prisma.integrationCredential.findUnique({ where: { provider: "APIFY" } }); const token = credential?.enabled ? decryptCredential(credential.encryptedValue, process.env.CREDENTIAL_ENCRYPTION_KEY!) : process.env.APIFY_API_TOKEN; if (!token) throw new Error("APIFY_API_TOKEN is required for live campaign runs."); const run = await prisma.campaignRun.findUniqueOrThrow({ where: { id: runId } }); const payload = JSON.parse(run.inputPayload) as { actorInput: Record<string, unknown>; datasetMappings: Record<string, string> }; const apify = new ApifyAdapter(token);
   await stage(runId, "STARTING", 5, "Starting a new Apify Actor run.", { startedAt: new Date() }); const external = await apify.startActor(run.actorId, payload.actorInput); await stage(runId, "SCRAPING", 12, `Apify run ${external.id} is scraping current businesses.`, { apifyRunId: external.id });
   const deadline = Date.now() + Number(process.env.APIFY_RUN_TIMEOUT_MS ?? 900000); let current = external;
   while (!stoppedApifyStatuses.includes(current.status)) { if (Date.now() >= deadline) { await apify.cancelRun(external.id); throw new Error("The Apify run timed out."); } await new Promise((resolve) => setTimeout(resolve, Number(process.env.APIFY_POLL_INTERVAL_MS ?? 5000))); const local = await prisma.campaignRun.findUniqueOrThrow({ where: { id: runId } }); if (local.status === "CANCELLED") { await apify.cancelRun(external.id); throw new Error("Campaign run cancelled."); } current = await apify.getRun(external.id); }

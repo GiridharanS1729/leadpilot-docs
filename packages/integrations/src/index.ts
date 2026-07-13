@@ -1,3 +1,4 @@
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { ApifyClient } from "apify-client";
 import { z } from "zod";
 export * from "./website-verifier.js";
@@ -21,4 +22,14 @@ export class ApifyAdapter {
 export function mapApifyRecord(record: Record<string, unknown>, mapping: Record<string, string>): Record<string, unknown> {
   const get = (path: string): unknown => path.split(".").reduce<unknown>((value, key) => value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined, record);
   return Object.fromEntries(Object.entries(mapping).map(([target, source]) => [target, get(source)]));
+}
+
+export function encryptCredential(value: string, keyHex: string): string {
+  const iv = randomBytes(12); const cipher = createCipheriv("aes-256-gcm", Buffer.from(keyHex, "hex"), iv); const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return [iv, cipher.getAuthTag(), encrypted].map((part) => part.toString("base64url")).join(".");
+}
+
+export function decryptCredential(value: string, keyHex: string): string {
+  const [iv, tag, encrypted] = value.split(".").map((part) => Buffer.from(part!, "base64url")); const decipher = createDecipheriv("aes-256-gcm", Buffer.from(keyHex, "hex"), iv!); decipher.setAuthTag(tag!);
+  return Buffer.concat([decipher.update(encrypted!), decipher.final()]).toString("utf8");
 }

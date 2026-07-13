@@ -11,6 +11,12 @@ const terminalStatuses = ["COMPLETED", "PARTIALLY_COMPLETED", "FAILED", "CANCELL
 export async function campaignRunRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", requireAuth);
 
+  app.get("/", async (request) => {
+    const runs = await prisma.campaignRun.findMany({ include: { campaign: { select: { id: true, name: true, city: true, categories: { select: { name: true } } } }, _count: { select: { sourceSnapshots: true } } }, orderBy: { createdAt: "asc" } });
+    const runCounts = new Map<string, number>(); const history = runs.map((run) => { const runNumber = (runCounts.get(run.campaignId) ?? 0) + 1; runCounts.set(run.campaignId, runNumber); return { ...run, runNumber }; }).reverse();
+    return ok(request, history);
+  });
+
   app.get("/:runId", async (request, reply) => {
     const { runId } = paramsSchema.parse(request.params);
     const run = await prisma.campaignRun.findUnique({ where: { id: runId }, include: { campaign: { select: { id: true, name: true } } } });
@@ -48,5 +54,14 @@ export async function campaignRunRoutes(app: FastifyInstance): Promise<void> {
     const retry = await prisma.campaignRun.create({ data: { campaignId: original.campaignId, actorId: original.actorId, inputPayload: original.inputPayload, retryCount: original.retryCount + 1, currentMessage: env.DEMO_MODE ? "Demo campaign run queued" : "Fresh Apify campaign run queued" } });
     await enqueueJob(env.DEMO_MODE ? "DEMO_CAMPAIGN_RUN" : "CAMPAIGN_RUN", { campaignRunId: retry.id }, { campaignRunId: retry.id, idempotencyKey: `campaign-run:${retry.id}` });
     return reply.status(201).send(ok(request, retry));
+  });
+
+  app.delete("/:runId", async (request, reply) => {
+    const { runId } = paramsSchema.parse(request.params);
+    const run = await prisma.campaignRun.findUnique({ where: { id: runId } });
+    if (!run) return fail(reply, request, 404, "CAMPAIGN_RUN_NOT_FOUND", "The campaign run could not be found.");
+    if (!terminalStatuses.includes(run.status)) return fail(reply, request, 409, "CAMPAIGN_RUN_ACTIVE", "Stop this campaign run before deleting its history.");
+    await prisma.$transaction([prisma.activityLog.create({ data: { userId: request.userId, action: "CAMPAIGN_RUN_DELETE", entity: "CampaignRun", entityId: runId, beforeState: JSON.stringify(run) } }), prisma.job.deleteMany({ where: { campaignRunId: runId } }), prisma.rawLead.deleteMany({ where: { campaignRunId: runId } }), prisma.campaignRun.delete({ where: { id: runId } })]);
+    return ok(request, { deleted: true });
   });
 }

@@ -50,9 +50,10 @@ export async function campaignRoutes(app: FastifyInstance): Promise<void> {
     if (await prisma.campaignRun.findFirst({ where: { campaignId: id, status: { in: activeRunStatuses } } })) return fail(reply, request, 409, "CAMPAIGN_RUN_ACTIVE", "This campaign already has an active run.");
     if (!env.DEMO_MODE && !env.ALLOW_LIVE_SCRAPING) return fail(reply, request, 409, "LIVE_SCRAPING_DISABLED", "Live scraping is disabled.");
     const setting = await prisma.appSetting.findUnique({ where: { key: "apify.configuration" } });
+    const credential = await prisma.integrationCredential.findUnique({ where: { provider: "APIFY" } });
     const configuration = setting ? JSON.parse(setting.value) as { actorId?: string; inputTemplate?: Record<string, unknown>; categoryField?: string; cityField?: string; maximumResultField?: string; datasetMappings?: Record<string, string> } : {};
     const actorId = configuration.actorId ?? env.APIFY_ACTOR_ID ?? (env.DEMO_MODE ? "demo" : "");
-    if (!env.DEMO_MODE && (!env.APIFY_API_TOKEN || !actorId)) return fail(reply, request, 409, "APIFY_NOT_CONFIGURED", "Configure the Apify token and Actor before running this campaign.");
+    if (!env.DEMO_MODE && (!(env.APIFY_API_TOKEN || credential?.enabled) || !actorId)) return fail(reply, request, 409, "APIFY_NOT_CONFIGURED", "Configure the Apify token and Actor before running this campaign.");
     const input = applyCampaignInput(configuration.inputTemplate ?? { language: "en", includeWebResults: true, scrapeContacts: true }, campaign, { category: configuration.categoryField ?? "searchStringsArray", city: configuration.cityField ?? "locationQuery", maximum: configuration.maximumResultField ?? "maxCrawledPlacesPerSearch" });
     const run = await prisma.campaignRun.create({ data: { campaignId: id, actorId, inputPayload: JSON.stringify({ actorInput: input, datasetMappings: configuration.datasetMappings ?? {} }), currentMessage: env.DEMO_MODE ? "Demo campaign run queued" : "Fresh Apify campaign run queued" } });
     await enqueueJob(env.DEMO_MODE ? "DEMO_CAMPAIGN_RUN" : "CAMPAIGN_RUN", { campaignRunId: run.id }, { campaignRunId: run.id, idempotencyKey: `campaign-run:${run.id}`, maxAttempts: 3 });

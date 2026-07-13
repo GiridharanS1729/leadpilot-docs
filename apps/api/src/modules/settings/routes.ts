@@ -1,9 +1,11 @@
 import { prisma } from "@leadpilot/database";
+import { encryptCredential } from "@leadpilot/integrations";
 import { onboardingSchema } from "@leadpilot/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { fail, ok } from "../../lib/http.js";
 import { requireAuth } from "../../lib/policies.js";
+import { env } from "../../lib/env.js";
 
 export async function settingsRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", requireAuth);
@@ -28,13 +30,18 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/apify", async (request) => {
     const setting = await prisma.appSetting.findUnique({ where: { key: "apify.configuration" } });
-    return ok(request, { ...(setting ? JSON.parse(setting.value) as object : {}), tokenConfigured: Boolean(process.env.APIFY_API_TOKEN) });
+    const credential = await prisma.integrationCredential.findUnique({ where: { provider: "APIFY" } });
+    return ok(request, { ...(setting ? JSON.parse(setting.value) as object : {}), actorId: setting ? (JSON.parse(setting.value) as { actorId?: string }).actorId : env.APIFY_ACTOR_ID, tokenConfigured: Boolean(env.APIFY_API_TOKEN || credential?.enabled) });
   });
 
   app.put("/apify", async (request, reply) => {
-    const parsed = z.object({ actorId: z.string().trim().min(1), inputTemplate: z.record(z.string(), z.unknown()).default({}), categoryField: z.string().min(1), cityField: z.string().min(1), maximumResultField: z.string().min(1), datasetMappings: z.record(z.string(), z.string()), contactFieldMappings: z.record(z.string(), z.string()).default({}) }).safeParse(request.body);
+    const parsed = z.object({ apiToken: z.string().trim().min(1).optional(), actorId: z.string().trim().min(1), inputTemplate: z.record(z.string(), z.unknown()).default({ language: "en" }), categoryField: z.string().min(1).default("searchStringsArray"), cityField: z.string().min(1).default("locationQuery"), maximumResultField: z.string().min(1).default("maxCrawledPlacesPerSearch"), datasetMappings: z.record(z.string(), z.string()).default({}), contactFieldMappings: z.record(z.string(), z.string()).default({}) }).safeParse(request.body);
     if (!parsed.success) return fail(reply, request, 400, "VALIDATION_ERROR", "Check the Apify configuration.", parsed.error.flatten());
-    await prisma.appSetting.upsert({ where: { key: "apify.configuration" }, create: { key: "apify.configuration", value: JSON.stringify(parsed.data) }, update: { value: JSON.stringify(parsed.data) } });
-    return ok(request, parsed.data);
+    const { apiToken, ...configuration } = parsed.data;
+    await prisma.$transaction([
+      prisma.appSetting.upsert({ where: { key: "apify.configuration" }, create: { key: "apify.configuration", value: JSON.stringify(configuration) }, update: { value: JSON.stringify(configuration) } }),
+      ...(apiToken ? [prisma.integrationCredential.upsert({ where: { provider: "APIFY" }, create: { provider: "APIFY", encryptedValue: encryptCredential(apiToken, env.CREDENTIAL_ENCRYPTION_KEY), enabled: true }, update: { encryptedValue: encryptCredential(apiToken, env.CREDENTIAL_ENCRYPTION_KEY), enabled: true } })] : [])
+    ]);
+    return ok(request, { ...configuration, tokenConfigured: Boolean(apiToken || env.APIFY_API_TOKEN || await prisma.integrationCredential.findUnique({ where: { provider: "APIFY" } })) });
   });
 }

@@ -14,8 +14,12 @@ Last updated: 2026-07-13
 - [x] Live-mode dashboard, campaign counts, lead lists, and exports exclude demo records and rank the strongest opportunities first.
 - [x] Require a campaign target title, dynamic location, and requested lead count with a default of ten.
 - [x] Restrict live discovery and imports to open businesses with no listed website and at least one Instagram, Facebook, or LinkedIn profile.
-- [x] Provide reusable campaign-target and place dropdowns populated with presets and saved campaigns, with custom-entry options.
+- [x] Provide reusable campaign-target presets and saved targets with a custom-entry option.
 - [x] Display lead scores out of 100 and differentiate them using review, rating, contact, social, owner, and location signals.
+- [x] Show persistent campaign-run history cards with sequence, timing, specification, location, counters, run-scoped leads, and safe deletion.
+- [x] Reuse deduplicated leads across campaign runs through source snapshots instead of creating repeated lead records.
+- [x] Allow encrypted Apify token replacement and Actor configuration from the Settings UI without returning secrets to the frontend.
+- [x] Restrict campaign places to the configured Coimbatore, Tamil Nadu, Chennai, Bangalore, Erode, Tiruppur, Salem, Madurai, and Tiruchirappalli list.
 - [ ] Live Apify end-to-end verification requires local credentials.
 
 ## Functional modules

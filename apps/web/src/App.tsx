@@ -8,6 +8,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { LeadDetailPage } from "./pages/LeadDetailPage";
 import { LeadsPage } from "./pages/LeadsPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
+import { SettingsPage } from "./pages/SettingsPage";
 
 interface AuthState { user: { id: string; name: string; email: string }; onboardingComplete: boolean }
 interface AuthContextValue { auth: AuthState | null; refresh: () => Promise<void>; loading: boolean }
@@ -34,7 +35,7 @@ function ProtectedRoutes(): ReactNode {
   if (loading) return <div className="center-page"><div className="spinner" aria-label="Loading" /></div>;
   if (!auth) return <Navigate to="/auth" replace />;
   if (!auth.onboardingComplete) return <Routes><Route path="*" element={<OnboardingPage />} /></Routes>;
-  return <Routes><Route element={<AppShell />}><Route index element={<DashboardPage />} /><Route path="campaigns" element={<CampaignsPage />} /><Route path="leads" element={<LeadsPage />} /><Route path="leads/:id" element={<LeadDetailPage />} /><Route path="*" element={<Navigate to="/" replace />} /></Route></Routes>;
+  return <Routes><Route element={<AppShell />}><Route index element={<DashboardPage />} /><Route path="campaigns" element={<CampaignsPage />} /><Route path="leads" element={<LeadsPage />} /><Route path="leads/:id" element={<LeadDetailPage />} /><Route path="settings" element={<SettingsPage />} /><Route path="*" element={<Navigate to="/" replace />} /></Route></Routes>;
 }
 
 export function App(): ReactNode {
