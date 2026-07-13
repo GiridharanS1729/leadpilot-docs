@@ -17,6 +17,7 @@ import { leadRoutes } from "./modules/leads/routes.js";
 import { proposalRoutes } from "./modules/proposals/routes.js";
 import { scrapeRunRoutes } from "./modules/scrape-runs/routes.js";
 import { settingsRoutes } from "./modules/settings/routes.js";
+import { taskRoutes } from "./modules/tasks/routes.js";
 import { authPlugin } from "./plugins/auth.js";
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -40,6 +41,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(dashboardRoutes, { prefix: "/api/v1/dashboard" });
   await app.register(jobRoutes, { prefix: "/api/v1/jobs" });
   await app.register(scrapeRunRoutes, { prefix: "/api/v1/scrape-runs" });
+  await app.register(taskRoutes, { prefix: "/api/v1/tasks" });
 
   app.setNotFoundHandler((request, reply) => reply.status(404).send({ error: { code: "ROUTE_NOT_FOUND", message: "The requested endpoint does not exist.", details: null }, meta: { requestId: request.id } }));
   app.setErrorHandler((error: FastifyError, request, reply) => {

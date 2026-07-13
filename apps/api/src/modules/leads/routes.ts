@@ -253,7 +253,7 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
     const draft = await prisma.outreachDraft.findUnique({ where: { id: params.id }, include: { lead: true } });
     if (!draft) return fail(reply, request, 404, "DRAFT_NOT_FOUND", "The outreach draft could not be found.");
     if (draft.status !== "APPROVED") return fail(reply, request, 409, "APPROVAL_REQUIRED", "Approve the first-contact message before marking it sent.");
-    await prisma.$transaction([prisma.outreachDraft.update({ where: { id: draft.id }, data: { status: "SENT", sentAt: new Date() } }), prisma.lead.update({ where: { id: draft.leadId }, data: { consentStatus: "CONTACTED", pipelineStage: "CONTACTED" } })]);
+    await prisma.$transaction([prisma.outreachDraft.update({ where: { id: draft.id }, data: { status: "SENT", sentAt: new Date() } }), prisma.lead.update({ where: { id: draft.leadId }, data: { consentStatus: "CONTACTED", pipelineStage: "CONTACTED" } }), prisma.task.create({ data: { leadId: draft.leadId, title: `Follow up with ${draft.lead.businessName}`, description: `Review the ${draft.channel.toLowerCase()} outreach response and follow up if appropriate.`, priority: "MEDIUM", dueAt: new Date(Date.now() + 3 * 86400000) } })]);
     return ok(request, { sent: true });
   });
 

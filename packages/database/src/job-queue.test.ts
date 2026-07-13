@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { claimNextJob, enqueueJob, failJob, prisma } from "./index.js";
 
-describe("SQLite job queue", () => {
+describe("PostgreSQL job queue", () => {
   beforeEach(async () => { await prisma.job.deleteMany(); });
   afterAll(async () => { await prisma.$disconnect(); });
   it("claims a job once and schedules exponential retry", async () => {

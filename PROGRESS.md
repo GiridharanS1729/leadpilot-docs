@@ -46,11 +46,13 @@ Last updated: 2026-07-13
 - [ ] 9.8 Paginated lead table/card views, sorting, search, filters, columns, bulk actions, saved views, and exports
 - [x] Preserve and visibly select the lead scope from URL parameters, including campaign-run navigation.
 - [x] Add live Pipeline and Automations workspace tabs with polling and job retry/cancel controls.
+- [x] Store application data in Supabase PostgreSQL and add live Inbox, Proposals, and Tasks tabs.
 - [ ] 9.9 Complete lead detail information, history, timeline, raw data, logs, and required actions
 - [ ] 9.10 Evidence-based personalised website audits with labelled facts and recommendations
 - [ ] 9.11 Multi-channel outreach, consent enforcement, approval queue, edit/reject/regenerate/copy/schedule/send
 - [ ] 9.12 Versioned channel-specific WhatsApp, Instagram, email, and call content with tone controls
 - [x] Generate, regenerate, and delete varied Gemini outreach drafts with portfolio-backed trust messaging, and copy approved WhatsApp `wa.me` links.
+- [x] Generate humanized detailed proposals, edit totals in a modal, and download in-memory PDFs with client needs and deliverables.
 - [ ] 9.13 Encrypted UltraMsg configuration, send/webhook/status/retry/threading, opt-out, and manual fallback
 - [ ] 9.14 Instagram profile/copy/manual send/reply workflow and future adapter boundary
 - [ ] 9.15 SMTP configuration/testing, text/HTML send, templates, signature, failures/retry, and opt-out

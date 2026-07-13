@@ -1,6 +1,6 @@
 # LeadPilot Local
 
-LeadPilot Local is a pnpm TypeScript monorepo with a React frontend, Fastify API, SQLite/Prisma database, and persistent background worker.
+LeadPilot Local is a pnpm TypeScript monorepo with a React frontend, Fastify API, Supabase PostgreSQL/Prisma database, and persistent background worker.
 
 ## Setup
 

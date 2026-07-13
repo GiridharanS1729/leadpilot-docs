@@ -21,6 +21,7 @@ export async function conversationRoutes(app: FastifyInstance): Promise<void> {
       await tx.message.create({ data: { conversationId: thread.id, direction: "INBOUND", body: body.message, status: "RECEIVED" } });
       await tx.lead.update({ where: { id: lead.id }, data: { pipelineStage: "REPLIED", consentStatus: "REPLIED" } });
       await tx.notification.create({ data: { type: "REPLY_RECEIVED", title: "Reply received", message: `${lead.businessName} replied to outreach.`, entityType: "Conversation", entityId: thread.id } });
+      await tx.task.create({ data: { leadId: lead.id, title: `Reply to ${lead.businessName}`, description: body.message, priority: "HIGH", dueAt: new Date(Date.now() + 86400000) } });
       return thread;
     });
     return reply.status(201).send(ok(request, conversation));

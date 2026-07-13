@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -15,13 +15,9 @@ if (!existsSync(envPath)) {
   writeFileSync(envPath, template, { mode: 0o600 });
 }
 
-for (const directory of ["storage/proposals", "storage/exports", "storage/logs", "storage/backups"]) {
-  mkdirSync(resolve(root, directory), { recursive: true });
-}
-
 const run = (args: string[]): void => execFileSync("pnpm", args, { cwd: root, stdio: "inherit", env: { ...process.env } });
 run(["exec", "prisma", "generate"]);
-run(["exec", "prisma", "migrate", "deploy"]);
+run(["exec", "prisma", "db", "push", "--skip-generate"]);
 run(["db:seed"]);
 
 console.log("\nLeadPilot Local setup complete.");
