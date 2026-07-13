@@ -38,7 +38,8 @@ export const onboardingSchema = z.object({
   requiredAdvancePercentage: z.number().min(0).max(100),
   defaultDeliveryDays: z.number().int().positive(),
   includedRevisions: z.number().int().min(0),
-  workingHours: z.string().min(3),
+  workingDays: z.array(z.enum(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])).min(1).default(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]),
+  workingHours: z.union([z.string().min(3), z.array(z.string().regex(/^([01]\d|2[0-3]):00$/)).min(1)]),
   aiProvider: z.enum(["demo", "ollama", "gemini", "openai-compatible"]),
   demoMode: z.boolean()
 }).refine((data) => data.preferredProjectPrice >= data.minimumProjectPrice, {

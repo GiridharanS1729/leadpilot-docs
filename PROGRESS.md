@@ -30,6 +30,7 @@ Last updated: 2026-07-13
 - [x] First-time admin registration
 - [x] Refresh authentication from the secure session cookie and persist the signed-in UI status in local storage.
 - [x] Persist completed profile state in SQLite and keep login sessions valid for 30 days.
+- [x] Store working days and multiple hourly availability selections separately in the business profile.
 - [ ] Login, logout, password change, recovery key, persistent expiry-bound sessions
 - [ ] HTTP-only cookies, CSRF protection, protected routes, and login rate limiting
 - [ ] Complete onboarding fields, optional credentials, and demo-mode selection
