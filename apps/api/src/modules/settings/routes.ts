@@ -1,6 +1,7 @@
 import { prisma } from "@leadpilot/database";
 import { encryptCredential } from "@leadpilot/integrations";
 import { onboardingSchema } from "@leadpilot/shared";
+import argon2 from "argon2";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { fail, ok } from "../../lib/http.js";
@@ -18,15 +19,33 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
   app.put("/onboarding", async (request, reply) => {
     const parsed = onboardingSchema.safeParse(request.body);
     if (!parsed.success) return fail(reply, request, 400, "VALIDATION_ERROR", "Check the onboarding details.", parsed.error.flatten());
+    const currentUser = await prisma.user.findUnique({ where: { id: request.userId! } });
+    if (!currentUser) return fail(reply, request, 401, "AUTHENTICATION_REQUIRED", "Log in to continue.");
+    const profile = { ...parsed.data, email: parsed.data.email.toLowerCase() };
+    const emailOwner = await prisma.user.findFirst({ where: { email: profile.email, NOT: { id: currentUser.id } } });
+    if (emailOwner) return fail(reply, request, 409, "EMAIL_IN_USE", "That email address is already in use.");
     await prisma.$transaction([
-      prisma.appSetting.upsert({ where: { key: "onboarding" }, create: { key: "onboarding", value: JSON.stringify(parsed.data) }, update: { value: JSON.stringify(parsed.data) } }),
-      prisma.user.update({ where: { id: request.userId! }, data: { onboardingComplete: true } }),
-      prisma.negotiationRule.upsert({ where: { key: "minimumProjectPrice" }, create: { key: "minimumProjectPrice", value: String(parsed.data.minimumProjectPrice) }, update: { value: String(parsed.data.minimumProjectPrice) } }),
-      prisma.negotiationRule.upsert({ where: { key: "preferredProjectPrice" }, create: { key: "preferredProjectPrice", value: String(parsed.data.preferredProjectPrice) }, update: { value: String(parsed.data.preferredProjectPrice) } }),
-      prisma.negotiationRule.upsert({ where: { key: "maximumAutomaticDiscountPercent" }, create: { key: "maximumAutomaticDiscountPercent", value: String(parsed.data.maximumAutomaticDiscount) }, update: { value: String(parsed.data.maximumAutomaticDiscount) } })
+      prisma.appSetting.upsert({ where: { key: "onboarding" }, create: { key: "onboarding", value: JSON.stringify(profile) }, update: { value: JSON.stringify(profile) } }),
+      prisma.user.update({ where: { id: currentUser.id }, data: { name: profile.ownerName, email: profile.email, onboardingComplete: true } }),
+      prisma.negotiationRule.upsert({ where: { key: "minimumProjectPrice" }, create: { key: "minimumProjectPrice", value: String(profile.minimumProjectPrice) }, update: { value: String(profile.minimumProjectPrice) } }),
+      prisma.negotiationRule.upsert({ where: { key: "preferredProjectPrice" }, create: { key: "preferredProjectPrice", value: String(profile.preferredProjectPrice) }, update: { value: String(profile.preferredProjectPrice) } }),
+      prisma.negotiationRule.upsert({ where: { key: "maximumAutomaticDiscountPercent" }, create: { key: "maximumAutomaticDiscountPercent", value: String(profile.maximumAutomaticDiscount) }, update: { value: String(profile.maximumAutomaticDiscount) } })
     ]);
-    await prisma.activityLog.create({ data: { userId: request.userId, action: "ONBOARDING_COMPLETE", entity: "AppSetting", entityId: "onboarding" } });
-    return ok(request, parsed.data);
+    await prisma.activityLog.create({ data: { userId: currentUser.id, action: currentUser.onboardingComplete ? "SETTINGS_CHANGE" : "ONBOARDING_COMPLETE", entity: "AppSetting", entityId: "onboarding" } });
+    return ok(request, profile);
+  });
+
+  app.put("/password", async (request, reply) => {
+    const parsed = z.object({ currentPassword: z.string().min(1).max(128), newPassword: z.string().min(10).max(128) }).safeParse(request.body);
+    if (!parsed.success) return fail(reply, request, 400, "VALIDATION_ERROR", "Use your current password and a new password of at least 10 characters.", parsed.error.flatten());
+    const user = await prisma.user.findUnique({ where: { id: request.userId! } });
+    if (!user || !(await argon2.verify(user.passwordHash, parsed.data.currentPassword))) return fail(reply, request, 400, "INVALID_CURRENT_PASSWORD", "The current password is incorrect.");
+    await prisma.$transaction([
+      prisma.user.update({ where: { id: user.id }, data: { passwordHash: await argon2.hash(parsed.data.newPassword, { type: argon2.argon2id }) } }),
+      prisma.session.deleteMany({ where: { userId: user.id, NOT: { id: request.sessionId! } } }),
+      prisma.activityLog.create({ data: { userId: user.id, action: "PASSWORD_CHANGE", entity: "User", entityId: user.id } })
+    ]);
+    return ok(request, { updated: true });
   });
 
   app.get("/apify", async (request) => {
