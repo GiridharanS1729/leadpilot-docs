@@ -170,7 +170,7 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
     if (!lead) return fail(reply, request, 404, "LEAD_NOT_FOUND", "The lead could not be found.");
     const result = scoreLead(lead);
     const score = await prisma.$transaction(async (tx) => {
-      const saved = await tx.leadScore.create({ data: { leadId: lead.id, rulesScore: result.score, combinedScore: result.score, confidence: 0.96, breakdown: JSON.stringify(result.breakdown), explanation: "Calculated from transparent LeadPilot scoring rules.", recommendedChannel: lead.whatsapp ? "WHATSAPP" : lead.email ? "EMAIL" : "PHONE", buyingSignals: JSON.stringify(result.breakdown.filter((item) => item.points > 0).map((item) => item.label)), riskIndicators: JSON.stringify(result.breakdown.filter((item) => item.points < 0).map((item) => item.label)) } });
+      const saved = await tx.leadScore.create({ data: { leadId: lead.id, rulesScore: result.score, combinedScore: result.score, confidence: 0.96, breakdown: JSON.stringify(result.breakdown), explanation: "Calculated from transparent LeadPilot scoring rules.", recommendedChannel: lead.whatsapp ? "WHATSAPP" : lead.instagramUrl ? "INSTAGRAM" : lead.email ? "EMAIL" : lead.phone ? "PHONE" : "MANUAL", buyingSignals: JSON.stringify(result.breakdown.filter((item) => item.points > 0).map((item) => item.label)), riskIndicators: JSON.stringify(result.breakdown.filter((item) => item.points < 0).map((item) => item.label)) } });
       await tx.lead.update({ where: { id: lead.id }, data: { score: result.score, scoreConfidence: 0.96, pipelineStage: result.score >= 50 && lead.pipelineStage === "NEW" ? "QUALIFIED" : lead.pipelineStage } });
       return saved;
     });

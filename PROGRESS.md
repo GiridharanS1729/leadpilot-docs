@@ -14,6 +14,8 @@ Last updated: 2026-07-13
 - [x] Live-mode dashboard, campaign counts, lead lists, and exports exclude demo records and rank the strongest opportunities first.
 - [x] Require a campaign target title, dynamic location, and requested lead count with a default of ten.
 - [x] Restrict live discovery and imports to open businesses with no listed website and at least one Instagram, Facebook, or LinkedIn profile.
+- [x] Provide reusable campaign-target and place dropdowns populated with presets and saved campaigns, with custom-entry options.
+- [x] Display lead scores out of 100 and differentiate them using review, rating, contact, social, owner, and location signals.
 - [ ] Live Apify end-to-end verification requires local credentials.
 
 ## Functional modules
