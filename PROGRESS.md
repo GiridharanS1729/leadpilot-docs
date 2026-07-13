@@ -21,6 +21,7 @@ Last updated: 2026-07-13
 - [x] Allow encrypted Apify token replacement and Actor configuration from the Settings UI without returning secrets to the frontend.
 - [x] Restrict campaign places to the configured Coimbatore, Tamil Nadu, Chennai, Bangalore, Erode, Tiruppur, Salem, Madurai, and Tiruchirappalli list.
 - [x] Export all leads or an individual campaign run as CSV, XLSX, and PDF.
+- [x] Preserve website-less Apify results with All and My Rule lead views while enriching only social-qualified matches.
 - [ ] Live Apify end-to-end verification requires local credentials.
 
 ## Functional modules
