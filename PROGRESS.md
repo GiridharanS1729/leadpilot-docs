@@ -48,6 +48,7 @@ Last updated: 2026-07-13
 - [ ] 9.10 Evidence-based personalised website audits with labelled facts and recommendations
 - [ ] 9.11 Multi-channel outreach, consent enforcement, approval queue, edit/reject/regenerate/copy/schedule/send
 - [ ] 9.12 Versioned channel-specific WhatsApp, Instagram, email, and call content with tone controls
+- [x] Generate varied Gemini outreach drafts, regenerate prior approaches, and copy approved WhatsApp `wa.me` links.
 - [ ] 9.13 Encrypted UltraMsg configuration, send/webhook/status/retry/threading, opt-out, and manual fallback
 - [ ] 9.14 Instagram profile/copy/manual send/reply workflow and future adapter boundary
 - [ ] 9.15 SMTP configuration/testing, text/HTML send, templates, signature, failures/retry, and opt-out

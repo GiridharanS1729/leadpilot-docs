@@ -11,6 +11,7 @@ import { verifyWebsite } from "../../services/website-verifier.js";
 import { demoBusinesses } from "./demo-data.js";
 
 const idParams = z.object({ id: z.string().min(1) });
+const generatedOutreachSchema = z.object({ subject: z.string().trim().max(160).nullable().optional(), message: z.string().trim().min(20).max(2000) });
 const manualLeadSchema = z.object({
   campaignId: z.string().min(1), businessName: z.string().trim().min(2), category: z.string().trim().min(2),
   city: z.string().trim().min(2), phone: z.string().trim().optional(), email: z.string().trim().email().optional(),
@@ -19,6 +20,22 @@ const manualLeadSchema = z.object({
 
 const normalizeName = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, "");
 const normalizePhone = (value: string | null | undefined): string => value?.replace(/\D/g, "") ?? "";
+const whatsappUrl = (phone: string | null | undefined, message: string): string | null => { const digits = normalizePhone(phone); if (!digits) return null; const number = digits.length === 10 ? `91${digits}` : digits.length === 11 && digits.startsWith("0") ? `91${digits.slice(1)}` : digits; return `https://wa.me/${number}?text=${encodeURIComponent(message)}`; };
+
+async function generateGeminiOutreach(lead: { businessName: string; ownerName: string | null; category: string; city: string; websiteStatus: string; rating: number | null; reviewCount: number | null }, channel: string, tone: string, previousMessages: string[]): Promise<{ subject: string | null; message: string; model: string }> {
+  const apiKey = process.env.GEMINI_API_KEY; const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash"; if (!apiKey) throw new Error("GEMINI_API_KEY is required for live outreach."); const startedAt = Date.now(); let lastError = "Gemini returned invalid outreach.";
+  const prompt = `Write one personalised ${channel.toLowerCase()} first-contact message for a freelancer offering website services. Use a ${tone.toLowerCase()} tone and a different approach from every previous message. Do not invent facts, prices, guarantees, or existing relationships. Keep it concise, respectful, and end with a low-pressure question. Business: ${lead.businessName}; owner: ${lead.ownerName ?? "unknown"}; category: ${lead.category}; city: ${lead.city}; website status: ${lead.websiteStatus}; rating: ${lead.rating ?? "unknown"}; reviews: ${lead.reviewCount ?? "unknown"}. Previous messages to avoid repeating: ${JSON.stringify(previousMessages)}. Return JSON with message and include subject only for email.`;
+  try {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": apiKey }, signal: AbortSignal.timeout(Number(process.env.AI_TIMEOUT_MS ?? 60000)), body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: attempt ? 1 : 0.85, responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties: { subject: { type: "STRING" }, message: { type: "STRING" } }, required: ["message"] } } }) });
+      const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number }; error?: { message?: string } };
+      if (!response.ok) { lastError = payload.error?.message ?? `Gemini request failed with status ${response.status}.`; continue; }
+      let decoded: unknown = {}; try { decoded = JSON.parse(payload.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}"); } catch { lastError = "Gemini returned malformed JSON."; continue; } const parsed = generatedOutreachSchema.safeParse(decoded);
+      if (parsed.success) { await prisma.aiRequestLog.create({ data: { feature: "OUTREACH", provider: "GEMINI", model, promptVersion: "outreach-v2", status: "SUCCEEDED", latencyMs: Date.now() - startedAt, inputTokens: payload.usageMetadata?.promptTokenCount ?? null, outputTokens: payload.usageMetadata?.candidatesTokenCount ?? null } }); return { subject: channel === "EMAIL" ? parsed.data.subject ?? `Website idea for ${lead.businessName}` : null, message: parsed.data.message, model }; }
+    }
+    throw new Error(lastError);
+  } catch (error) { const message = error instanceof Error ? error.message : lastError; await prisma.aiRequestLog.create({ data: { feature: "OUTREACH", provider: "GEMINI", model, promptVersion: "outreach-v2", status: "FAILED", latencyMs: Date.now() - startedAt, error: message } }); throw error; }
+}
 
 function parseCsv(text: string): string[][] {
   const rows: string[][] = []; let row: string[] = []; let value = ""; let quoted = false;
@@ -151,7 +168,7 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
     if (!params.success) return fail(reply, request, 400, "VALIDATION_ERROR", "A lead ID is required.");
     const lead = await prisma.lead.findUnique({ where: { id: params.data.id }, include: { campaign: true, websiteChecks: { orderBy: { checkedAt: "desc" } }, scores: { orderBy: { createdAt: "desc" } }, audits: { orderBy: { createdAt: "desc" } }, outreachDrafts: { include: { approvals: true }, orderBy: { createdAt: "desc" } }, conversations: { include: { messages: { orderBy: { createdAt: "asc" } } }, orderBy: { updatedAt: "desc" } }, proposals: { include: { project: true }, orderBy: { createdAt: "desc" } }, stageHistory: { orderBy: { changedAt: "desc" } } } });
     if (!lead) return fail(reply, request, 404, "LEAD_NOT_FOUND", "The lead could not be found.");
-    return ok(request, lead);
+    return ok(request, { ...lead, outreachDrafts: lead.outreachDrafts.map((draft) => ({ ...draft, waUrl: draft.channel === "WHATSAPP" ? whatsappUrl(lead.whatsapp ?? lead.phone, draft.plainText) : null })) });
   });
 
   app.post("/:id/verify-website", async (request, reply) => {
@@ -198,11 +215,13 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
     if (!body.success) return fail(reply, request, 400, "VALIDATION_ERROR", "Choose a valid channel and tone.", body.error.flatten());
     const lead = await prisma.lead.findUnique({ where: { id: params.id } });
     if (!lead) return fail(reply, request, 404, "LEAD_NOT_FOUND", "The lead could not be found.");
-    if (!env.DEMO_MODE && !process.env.AI_PROVIDER) return fail(reply, request, 503, "AI_PROVIDER_UNAVAILABLE", "Configure an AI provider before generating live outreach.");
+    if (!env.DEMO_MODE && process.env.AI_PROVIDER !== "gemini") return fail(reply, request, 503, "AI_PROVIDER_UNAVAILABLE", "Configure Gemini before generating live outreach.");
     if (["OPTED_OUT", "DO_NOT_CONTACT"].includes(lead.consentStatus)) return fail(reply, request, 409, "CONTACT_PROHIBITED", "This lead cannot receive outreach because of its consent status.");
-    const observation = lead.websiteStatus === "NO_WEBSITE" ? "I couldn't find a dedicated website for your business" : `I noticed your current online presence is listed as ${lead.websiteStatus.toLowerCase().replaceAll("_", " ")}`;
-    const plainText = `Hi ${lead.ownerName ?? lead.businessName} — ${observation}. I build clear, mobile-friendly websites for local ${lead.category.toLowerCase()} businesses. Would you be open to a short, no-pressure website idea for ${lead.businessName}?`;
-    const draft = await prisma.outreachDraft.create({ data: { leadId: lead.id, channel: body.data.channel, tone: body.data.tone, subject: body.data.channel === "EMAIL" ? `Website idea for ${lead.businessName}` : null, plainText, html: body.data.channel === "EMAIL" ? `<p>${plainText}</p><p>If you would rather not hear from me, just let me know.</p>` : null, evidence: JSON.stringify([`Business name: ${lead.businessName}`, `Category: ${lead.category}`, `Website status: ${lead.websiteStatus}`]), confidence: 0.9, provider: "DEMO", model: "deterministic-v1" } });
+    const previousDrafts = await prisma.outreachDraft.findMany({ where: { leadId: lead.id, channel: body.data.channel }, select: { plainText: true }, orderBy: { createdAt: "desc" }, take: 8 }); const version = await prisma.outreachDraft.count({ where: { leadId: lead.id, channel: body.data.channel } }) + 1;
+    let subject: string | null = null; let plainText: string; let provider: string; let model: string;
+    if (env.DEMO_MODE) { const name = lead.ownerName ?? lead.businessName; const approaches = [`Hi ${name} — I noticed ${lead.businessName} does not appear to have a dedicated website. Would a quick homepage idea be useful?`, `Hi ${name}, your ${lead.category.toLowerCase()} business caught my attention. I help local businesses make services and contact details easier to find online. Open to a brief idea?`, `Hi ${name} — quick question: are you currently relying on listings and social profiles for enquiries? I could share a simple website approach for ${lead.businessName}.`, `Hi ${name}, I build focused mobile-friendly websites for local businesses in ${lead.city}. May I send one practical suggestion for ${lead.businessName}?`]; plainText = approaches[(version - 1) % approaches.length]!; subject = body.data.channel === "EMAIL" ? `A website idea for ${lead.businessName}` : null; provider = "DEMO"; model = "outreach-variants-v1"; }
+    else { try { const generated = await generateGeminiOutreach(lead, body.data.channel, body.data.tone, previousDrafts.map((draft) => draft.plainText)); subject = generated.subject; plainText = generated.message; provider = "GEMINI"; model = generated.model; } catch (error) { return fail(reply, request, 503, "AI_GENERATION_FAILED", error instanceof Error ? error.message : "Gemini could not generate outreach."); } }
+    const draft = await prisma.outreachDraft.create({ data: { leadId: lead.id, channel: body.data.channel, tone: body.data.tone, subject, plainText, html: body.data.channel === "EMAIL" ? `<p>${plainText}</p><p>If you would rather not hear from me, just let me know.</p>` : null, evidence: JSON.stringify([`Business name: ${lead.businessName}`, `Category: ${lead.category}`, `City: ${lead.city}`, `Website status: ${lead.websiteStatus}`, `Variation: ${version}`]), confidence: env.DEMO_MODE ? 0.8 : 0.9, provider, model, version } });
     await prisma.lead.update({ where: { id: lead.id }, data: { pipelineStage: "CONTACT_APPROVAL" } });
     return reply.status(201).send(ok(request, draft));
   });
@@ -218,7 +237,7 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
       await tx.lead.update({ where: { id: draft.leadId }, data: { consentStatus: "USER_APPROVED_CONTACT" } });
       return approval;
     });
-    return ok(request, result);
+    return ok(request, { approval: result, waUrl: draft.channel === "WHATSAPP" ? whatsappUrl(draft.lead.whatsapp ?? draft.lead.phone, draft.plainText) : null });
   });
 
   app.post("/:id/mark-sent", async (request, reply) => {
