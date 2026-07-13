@@ -59,6 +59,7 @@ Last updated: 2026-07-13
 - [ ] 9.15 SMTP configuration/testing, text/HTML send, templates, signature, failures/retry, and opt-out
 - [ ] 9.16 Click-to-call, scripts, call timing/outcome/notes/follow-up, summaries, objections, and interest
 - [ ] 9.17 Conversation storage, simulated reply, intent and suggestions work (unified inbox/filtering remains)
+- [x] Store approved sent outreach and manual inbound/outbound messages in Supabase, with a sidebar AI conversation assistant for humanized Gemini continuations from full thread history.
 - [x] 9.18 Demo sales responses include confidence, intent, action, approval flag, and reason
 - [ ] 9.19 Deterministic negotiation engine and approval requests for every restricted commitment
 - [ ] 9.20 Three seeded service packages (editing remains)

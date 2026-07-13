@@ -1,10 +1,10 @@
-import { Bell, BriefcaseBusiness, ClipboardList, FileText, Inbox, Kanban, LayoutDashboard, LogOut, Megaphone, Menu, Moon, Search, Settings, Sun, Users, Workflow } from "lucide-react";
+import { Bell, BriefcaseBusiness, ClipboardList, FileText, Inbox, Kanban, LayoutDashboard, LogOut, Megaphone, Menu, MessageSquareText, Moon, Search, Settings, Sun, Users, Workflow } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../App";
 import { api, setCsrfToken } from "../lib/api";
 
-const navigation = [{ to: "/", label: "Dashboard", icon: LayoutDashboard }, { to: "/campaigns", label: "Campaigns", icon: Megaphone }, { to: "/leads", label: "Leads", icon: Users }, { to: "/pipeline", label: "Pipeline", icon: Kanban }, { to: "/inbox", label: "Inbox", icon: Inbox }, { to: "/proposals", label: "Proposals", icon: FileText }, { to: "/tasks", label: "Tasks", icon: ClipboardList }, { to: "/automations", label: "Automations", icon: Workflow }];
+const navigation = [{ to: "/", label: "Dashboard", icon: LayoutDashboard }, { to: "/campaigns", label: "Campaigns", icon: Megaphone }, { to: "/leads", label: "Leads", icon: Users }, { to: "/pipeline", label: "Pipeline", icon: Kanban }, { to: "/inbox", label: "Inbox", icon: Inbox }, { to: "/ai-conversations", label: "AI Conversations", icon: MessageSquareText }, { to: "/proposals", label: "Proposals", icon: FileText }, { to: "/tasks", label: "Tasks", icon: ClipboardList }, { to: "/automations", label: "Automations", icon: Workflow }];
 
 export function AppShell(): ReactNode {
   const { auth, refresh } = useAuth(); const navigate = useNavigate();

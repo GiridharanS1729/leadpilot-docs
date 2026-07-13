@@ -253,8 +253,18 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
     const draft = await prisma.outreachDraft.findUnique({ where: { id: params.id }, include: { lead: true } });
     if (!draft) return fail(reply, request, 404, "DRAFT_NOT_FOUND", "The outreach draft could not be found.");
     if (draft.status !== "APPROVED") return fail(reply, request, 409, "APPROVAL_REQUIRED", "Approve the first-contact message before marking it sent.");
-    await prisma.$transaction([prisma.outreachDraft.update({ where: { id: draft.id }, data: { status: "SENT", sentAt: new Date() } }), prisma.lead.update({ where: { id: draft.leadId }, data: { consentStatus: "CONTACTED", pipelineStage: "CONTACTED" } }), prisma.task.create({ data: { leadId: draft.leadId, title: `Follow up with ${draft.lead.businessName}`, description: `Review the ${draft.channel.toLowerCase()} outreach response and follow up if appropriate.`, priority: "MEDIUM", dueAt: new Date(Date.now() + 3 * 86400000) } })]);
-    return ok(request, { sent: true });
+    const conversation = await prisma.$transaction(async (tx) => {
+      const existing = await tx.conversation.findFirst({ where: { leadId: draft.leadId, channel: draft.channel, status: "OPEN" }, orderBy: { updatedAt: "desc" } });
+      const thread = existing ?? await tx.conversation.create({ data: { leadId: draft.leadId, channel: draft.channel } });
+      const sentAt = new Date();
+      await tx.message.create({ data: { conversationId: thread.id, direction: "OUTBOUND", body: draft.plainText, status: "SENT", sentAt, metadata: JSON.stringify({ outreachDraftId: draft.id }) } });
+      await tx.conversation.update({ where: { id: thread.id }, data: { updatedAt: sentAt } });
+      await tx.outreachDraft.update({ where: { id: draft.id }, data: { status: "SENT", sentAt } });
+      await tx.lead.update({ where: { id: draft.leadId }, data: { consentStatus: "CONTACTED", pipelineStage: "CONTACTED" } });
+      await tx.task.create({ data: { leadId: draft.leadId, title: `Follow up with ${draft.lead.businessName}`, description: `Review the ${draft.channel.toLowerCase()} outreach response and follow up if appropriate.`, priority: "MEDIUM", dueAt: new Date(Date.now() + 3 * 86400000) } });
+      return thread;
+    });
+    return ok(request, { sent: true, conversationId: conversation.id });
   });
 
   app.patch("/:id/stage", async (request, reply) => {
