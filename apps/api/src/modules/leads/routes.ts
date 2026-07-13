@@ -226,6 +226,14 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
     return reply.status(201).send(ok(request, draft));
   });
 
+  app.delete("/:id/outreach", async (request, reply) => {
+    const params = idParams.parse(request.params);
+    const draft = await prisma.outreachDraft.findUnique({ where: { id: params.id } });
+    if (!draft) return fail(reply, request, 404, "DRAFT_NOT_FOUND", "The outreach draft could not be found.");
+    await prisma.outreachDraft.delete({ where: { id: draft.id } });
+    return ok(request, { deleted: true });
+  });
+
   app.post("/:id/approve", async (request, reply) => {
     const params = idParams.parse(request.params);
     const draft = await prisma.outreachDraft.findUnique({ where: { id: params.id }, include: { lead: true } });
