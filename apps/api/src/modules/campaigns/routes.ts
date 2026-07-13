@@ -17,7 +17,7 @@ export async function campaignRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", requireAuth);
 
   app.get("/", async (request) => ok(request, await prisma.campaign.findMany({
-    where: { deletedAt: null }, include: { categories: true, _count: { select: { leads: { where: env.DEMO_MODE ? {} : { isDemo: false, websiteUrl: null, OR: [{ instagramUrl: { not: null } }, { facebookUrl: { not: null } }, { linkedinUrl: { not: null } }] } } } } }, orderBy: [{ expectedCloseRate: "desc" }, { qualificationRate: "desc" }, { createdAt: "desc" }]
+    where: { deletedAt: null }, include: { categories: true, _count: { select: { leads: { where: env.DEMO_MODE ? {} : { isDemo: false, websiteUrl: null } } } } }, orderBy: [{ expectedCloseRate: "desc" }, { qualificationRate: "desc" }, { createdAt: "desc" }]
   })));
 
   app.post("/", async (request, reply) => {

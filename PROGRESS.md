@@ -15,6 +15,7 @@ Last updated: 2026-07-13
 - [x] Require a campaign target title, dynamic location, and requested lead count with a default of ten.
 - [x] Restrict live discovery and imports to open businesses with no listed website and at least one Instagram, Facebook, or LinkedIn profile.
 - [x] Provide reusable campaign-target presets and saved targets with a custom-entry option.
+- [x] Persist freelancer campaign preferences for rating, reviews, qualification score, outreach limits, and contact channels.
 - [x] Display lead scores out of 100 and differentiate them using review, rating, contact, social, owner, and location signals.
 - [x] Show persistent campaign-run history cards with sequence, timing, specification, location, counters, run-scoped leads, and safe deletion.
 - [x] Reuse deduplicated leads across campaign runs through source snapshots instead of creating repeated lead records.
