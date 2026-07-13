@@ -17,7 +17,7 @@ export async function campaignRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", requireAuth);
 
   app.get("/", async (request) => ok(request, await prisma.campaign.findMany({
-    where: { deletedAt: null }, include: { categories: true, _count: { select: { leads: true } } }, orderBy: { createdAt: "desc" }
+    where: { deletedAt: null }, include: { categories: true, _count: { select: { leads: { where: env.DEMO_MODE ? {} : { isDemo: false } } } } }, orderBy: [{ expectedCloseRate: "desc" }, { qualificationRate: "desc" }, { createdAt: "desc" }]
   })));
 
   app.post("/", async (request, reply) => {
@@ -51,7 +51,7 @@ export async function campaignRoutes(app: FastifyInstance): Promise<void> {
     if (!env.DEMO_MODE && !env.ALLOW_LIVE_SCRAPING) return fail(reply, request, 409, "LIVE_SCRAPING_DISABLED", "Live scraping is disabled.");
     const setting = await prisma.appSetting.findUnique({ where: { key: "apify.configuration" } });
     const configuration = setting ? JSON.parse(setting.value) as { actorId?: string; inputTemplate?: Record<string, unknown>; categoryField?: string; cityField?: string; maximumResultField?: string; datasetMappings?: Record<string, string> } : {};
-    const actorId = configuration.actorId ?? env.APIFY_ACTOR_ID ?? "demo";
+    const actorId = configuration.actorId ?? env.APIFY_ACTOR_ID ?? (env.DEMO_MODE ? "demo" : "");
     if (!env.DEMO_MODE && (!env.APIFY_API_TOKEN || !actorId)) return fail(reply, request, 409, "APIFY_NOT_CONFIGURED", "Configure the Apify token and Actor before running this campaign.");
     const input = applyCampaignInput(configuration.inputTemplate ?? { language: "en", includeWebResults: true, scrapeContacts: true }, campaign, { category: configuration.categoryField ?? "searchStringsArray", city: configuration.cityField ?? "locationQuery", maximum: configuration.maximumResultField ?? "maxCrawledPlacesPerSearch" });
     const run = await prisma.campaignRun.create({ data: { campaignId: id, actorId, inputPayload: JSON.stringify({ actorInput: input, datasetMappings: configuration.datasetMappings ?? {} }), currentMessage: env.DEMO_MODE ? "Demo campaign run queued" : "Fresh Apify campaign run queued" } });

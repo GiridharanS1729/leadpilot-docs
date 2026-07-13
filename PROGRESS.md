@@ -1,6 +1,6 @@
 # LeadPilot Local Progress
 
-Last updated: 2026-07-12
+Last updated: 2026-07-13
 
 ## Fresh campaign-run workflow
 
@@ -11,6 +11,7 @@ Last updated: 2026-07-12
 - [x] Worker starts a new Actor run, polls, fetches its new dataset once, imports, deduplicates, verifies, scores, and records partial AI failure without fake success.
 - [x] Campaign UI runs the backend workflow and polls database-backed progress without fake timers.
 - [x] Demo endpoints and simulated replies are unavailable when `DEMO_MODE=false`.
+- [x] Live-mode dashboard, campaign counts, lead lists, and exports exclude demo records and rank the strongest opportunities first.
 - [ ] Live Apify end-to-end verification requires local credentials.
 
 ## Functional modules
