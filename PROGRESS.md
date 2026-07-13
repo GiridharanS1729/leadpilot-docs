@@ -20,6 +20,7 @@ Last updated: 2026-07-13
 - [x] Reuse deduplicated leads across campaign runs through source snapshots instead of creating repeated lead records.
 - [x] Allow encrypted Apify token replacement and Actor configuration from the Settings UI without returning secrets to the frontend.
 - [x] Restrict campaign places to the configured Coimbatore, Tamil Nadu, Chennai, Bangalore, Erode, Tiruppur, Salem, Madurai, and Tiruchirappalli list.
+- [x] Export all leads or an individual campaign run as CSV, XLSX, and PDF.
 - [ ] Live Apify end-to-end verification requires local credentials.
 
 ## Functional modules
@@ -139,7 +140,7 @@ Last updated: 2026-07-13
 - [ ] `pnpm setup`
 - [x] `pnpm lint`
 - [x] `pnpm typecheck`
-- [x] `pnpm test` (23 tests passing)
+- [x] `pnpm test` (24 tests passing)
 - [x] `pnpm exec playwright test`
 - [x] `pnpm build`
 - [x] Complete demo lead-to-client workflow verified locally
