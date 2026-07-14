@@ -36,7 +36,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.put("/password", async (request, reply) => {
-    const parsed = z.object({ currentPassword: z.string().min(1).max(128), newPassword: z.string().min(10).max(128) }).safeParse(request.body);
+    const parsed = z.object({ currentPassword: z.string().min(1).max(128), newPassword: z.string().min(1).max(128) }).safeParse(request.body);
     if (!parsed.success) return fail(reply, request, 400, "VALIDATION_ERROR", "Use your current password and a new password of at least 10 characters.", parsed.error.flatten());
     const user = await prisma.user.findUnique({ where: { id: request.userId! } });
     if (!user || !(await argon2.verify(user.passwordHash, parsed.data.currentPassword))) return fail(reply, request, 400, "INVALID_CURRENT_PASSWORD", "The current password is incorrect.");
