@@ -48,6 +48,19 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
     return ok(request, { updated: true });
   });
 
+  app.get("/ai", async (request) => {
+    const credential = await prisma.integrationCredential.findUnique({ where: { provider: "GEMINI" } });
+    return ok(request, { geminiKeyConfigured: Boolean(process.env.GEMINI_API_KEY || credential?.enabled) });
+  });
+
+  app.put("/ai", async (request, reply) => {
+    const parsed = z.object({ geminiApiKey: z.string().trim().min(1) }).safeParse(request.body);
+    if (!parsed.success) return fail(reply, request, 400, "VALIDATION_ERROR", "Enter a valid Gemini API key.", parsed.error.flatten());
+    await prisma.integrationCredential.upsert({ where: { provider: "GEMINI" }, create: { provider: "GEMINI", encryptedValue: encryptCredential(parsed.data.geminiApiKey, env.CREDENTIAL_ENCRYPTION_KEY), enabled: true }, update: { encryptedValue: encryptCredential(parsed.data.geminiApiKey, env.CREDENTIAL_ENCRYPTION_KEY), enabled: true } });
+    await prisma.activityLog.create({ data: { userId: request.userId, action: "SETTINGS_CHANGE", entity: "IntegrationCredential", entityId: "GEMINI", metadata: JSON.stringify({ provider: "GEMINI" }) } });
+    return ok(request, { geminiKeyConfigured: true });
+  });
+
   app.get("/apify", async (request) => {
     const setting = await prisma.appSetting.findUnique({ where: { key: "apify.configuration" } });
     const credential = await prisma.integrationCredential.findUnique({ where: { provider: "APIFY" } });

@@ -21,7 +21,7 @@ import { taskRoutes } from "./modules/tasks/routes.js";
 import { authPlugin } from "./plugins/auth.js";
 
 export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: { redact: ["req.headers.authorization", "req.headers.cookie", "body.password", "body.apiKey", "body.token"] }, bodyLimit: 1_048_576, requestIdHeader: "x-request-id" });
+  const app = Fastify({ logger: { redact: ["req.headers.authorization", "req.headers.cookie", "body.password", "body.apiKey", "body.geminiApiKey", "body.token"] }, bodyLimit: 1_048_576, requestIdHeader: "x-request-id" });
   await app.register(helmet, { contentSecurityPolicy: false });
   await app.register(cors, { origin: env.WEB_ORIGIN, credentials: true });
   await app.register(cookie, { secret: env.SESSION_SECRET });
